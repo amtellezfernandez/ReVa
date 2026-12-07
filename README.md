@@ -5,12 +5,11 @@
 [PyPI](https://pypi.org/project/reva/) · [Tutorials](examples/) ·
 [Documentation](docs/) · [MAAT Institute](https://maatinstitute.com/)
 
-## Plug in your models and build your benchmarks
+## Swap models. Build benchmarks.
 
-![ReVa modular workflow: connect models, build benchmarks, design experiments, and compare results](docs/assets/reva-workflow.svg)
+![Model A and Model B share one benchmark. A custom benchmark connects through an adapter.](docs/assets/reva-workflow.svg)
 
-Reuse an existing benchmark or design your own tasks and scoring. Connect native
-models through adapters; ReVa handles planning, execution and comparison.
+[Connect a model](docs/adapter-authoring.md) · [Build a benchmark](docs/benchmark-adapter.md#build-your-own-benchmark)
 
 ## Try it
 
@@ -33,9 +32,6 @@ uv run examples/01_first_evaluation.py
 ## How evaluation works
 
 ![Closed-loop evaluation: benchmark observations, model predictions, scheduled execution and results](docs/assets/reva-evaluation.svg)
-
-[Connect a model](docs/adapter-authoring.md) ·
-[Build or adapt a benchmark](docs/benchmark-adapter.md)
 
 ## Learn by doing
 
