@@ -3,12 +3,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
 from ..contracts import ActionChunk, Observation, ObservationIngestingPolicy, Policy
+from ..conformance.action_semantics import ActionSpec, compare_action_specs, validate_action_chunk
 from ..integrations.policy_trace import TracePolicy
 
 
@@ -86,6 +87,54 @@ def compare_numeric_arrays(
         maximum = max(maximum, error)
     return NumericParityReport(shape, len(left), different, outside, maximum, absolute, relative)
 
+
+
+def compare_native_boundaries(
+    reference_inputs: Mapping[str, object],
+    candidate_inputs: Mapping[str, object],
+    reference_actions: object,
+    candidate_actions: object,
+    *,
+    reference_action_spec: ActionSpec,
+    candidate_action_spec: ActionSpec,
+    atol: float,
+    rtol: float,
+) -> dict[str, object]:
+    """Compare captured numeric model inputs and postprocessed action chunks.
+
+    Input names must refer to equivalent native tensor boundaries. The caller
+    owns matched raw observations, dtype/layout and transform provenance.
+    Declared semantic mismatch is rejected even if numeric values match.
+    """
+    if not reference_inputs or set(reference_inputs) != set(candidate_inputs):
+        raise ValueError("Native input tensor names must match and be nonempty")
+    if any(not isinstance(name, str) or not name for name in reference_inputs):
+        raise ValueError("Native input names must be nonempty strings")
+    semantic_errors = compare_action_specs(reference_action_spec, candidate_action_spec)
+    if semantic_errors:
+        raise ValueError("Action semantics mismatch: " + "; ".join(semantic_errors))
+    for name, actions, spec in (
+        ("reference", reference_actions, reference_action_spec),
+        ("candidate", candidate_actions, candidate_action_spec),
+    ):
+        errors = validate_action_chunk(actions, spec)
+        if errors:
+            raise ValueError(f"Invalid {name} action chunk: " + "; ".join(errors))
+    inputs = {
+        name: compare_numeric_arrays(reference_inputs[name], candidate_inputs[name],
+                                     atol=atol, rtol=rtol).to_dict()
+        for name in sorted(reference_inputs)
+    }
+    actions = compare_numeric_arrays(reference_actions, candidate_actions, atol=atol, rtol=rtol)
+    return {
+        "schema": "reva_native_boundary_parity_v1",
+        "scope": "captured_numeric_inputs_and_postprocessed_actions",
+        "inputs": inputs,
+        "actions": actions.to_dict(),
+        "declared_action_spec_match": True,
+        "within_tolerance": actions.within_tolerance and all(
+            item["within_tolerance"] for item in inputs.values()),
+    }
 
 def _finite_float(value: object, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):

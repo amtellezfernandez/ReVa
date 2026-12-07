@@ -211,3 +211,18 @@ def test_stop_drains_a_timed_out_prediction_before_policy_reuse():
     finally:
         release.set()
         session.stop()
+
+
+def test_policy_session_validates_each_action_in_chunk():
+    session = _session(StubPolicy(ActionChunk(([0.1, 0.2], [0.3, 0.4], [0.5, 0.6]))))
+    session.initialize(seed=1)
+    session.start()
+    frames = [ModalityFrame("image", 990), ModalityFrame("state", 995)]
+    assert session.predict(Observation(0, 0.0), frames=frames, now_ns=1000).accepted
+    session.policy.result = ActionChunk(([0.1, 0.2], [0.3, float("nan")]))
+    result = session.predict(Observation(1, 0.1), frames=frames, now_ns=1000)
+    assert result.status == "invalid_action"
+    assert "actions[1]" in result.errors[0]
+    session.policy.result = ActionChunk((0.1, 0.2))
+    assert session.predict(Observation(2, 0.2), frames=frames, now_ns=1000).status == "invalid_action"
+    session.stop()

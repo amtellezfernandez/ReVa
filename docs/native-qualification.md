@@ -47,6 +47,24 @@ It requires no numerical-library dependency. Record the original dtype,
 observation identity and compared boundary separately. Numerical agreement
 alone does not establish trace identity, action semantics or task equivalence.
 
+## Native preprocessing and action boundaries
+
+Use `reva.analysis.parity.compare_native_boundaries` to compare captured
+native numeric input tensors by name and the postprocessed action vectors
+against a reference implementation, with explicit tolerances. Convert tensors
+to host numeric sequences first. Supply the native and adapted `ActionSpec`
+descriptions independently; equal numeric values do not qualify if units,
+ordering, labels, dimension, signal or reference frame differ. Missing inputs,
+malformed chunks and unequal shapes fail rather than broadcast.
+
+This helper compares captures, not models. The experiment must independently
+bind the raw observation identity, dtype/layout, checkpoint, preprocessing
+and postprocessing revisions using the existing capability and artifact
+records. A declared matching ActionSpec is not proof that a robot or simulator
+uses those semantics; verify against the native evaluator. At runtime,
+`PolicySession` validates each action in a chunk before dispatch using
+the configured ActionSpec.
+
 ## Stateful and offline evaluation
 
 For a recurrent adapter, verify whether its model advances state per native
