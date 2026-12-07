@@ -14,6 +14,7 @@ from typing import Any, Callable, Literal
 from .analysis.resources import ResourceBudget, audit_resources
 from .conformance import ActionSpec, PolicySession, validate_observation
 from .contracts import Observation, Policy, Simulator
+from .conformance.chunk_schedule import validate_chunk_schedule
 from .evidence import (
     NdjsonWriter,
     build_artifact_manifest,
@@ -341,6 +342,16 @@ def _execute_episode(
             status="simulator_reset_error",
             error=exc,
         )
+    capabilities = getattr(session.policy, "__reva_capabilities__", None)
+    max_chunk_length = getattr(capabilities, "max_chunk_length", None)
+    variable_horizon = getattr(capabilities, "supports_variable_action_horizon", False)
+    if max_chunk_length is not None and config.action_prefix > max_chunk_length:
+        return _failed_episode(
+            episode_id, start, steps, policy_calls, observation_count, ages, latencies,
+            config, events, pair_id=pair_id, condition_id=condition_id,
+            status="invalid_action_schedule",
+            error=ValueError("Requested action_prefix exceeds declared max_chunk_length"),
+        )
     pending_ingest = config.ingest_every_step
     termination_reason = "max_episode_steps"
     while not simulator.is_done() and steps < config.max_episode_steps:
@@ -397,10 +408,19 @@ def _execute_episode(
         latency_ms = (inference_finished_ns - inference_started_ns) / 1_000_000
         latencies.append(latency_ms)
         policy_calls += 1
-        chunk = action_chunk.actions[: config.action_prefix]
-        if not chunk:
-            termination_reason = "empty_action_chunk"
-            break
+        predicted_chunk_length = len(action_chunk.actions)
+        try:
+            planned_prefix_length = validate_chunk_schedule(
+                predicted_length=predicted_chunk_length, action_prefix=config.action_prefix,
+                max_chunk_length=max_chunk_length, variable_horizon=variable_horizon,
+            )
+        except ValueError as exc:
+            return _failed_episode(
+                episode_id, start, steps, policy_calls, observation_count, ages, latencies,
+                config, events, pair_id=pair_id, condition_id=condition_id,
+                status="invalid_action_schedule", error=exc,
+            )
+        chunk = action_chunk.actions[:planned_prefix_length]
         for action_index, action in enumerate(chunk):
             if steps >= config.max_episode_steps or simulator.is_done():
                 break
@@ -499,6 +519,8 @@ def _execute_episode(
                     "policy_latency_ms": round(latency_ms, 6),
                     "action_execution_ms": round(execution_ms, 6),
                     "action_prefix": config.action_prefix,
+                    "predicted_chunk_length": predicted_chunk_length,
+                    "planned_prefix_length": planned_prefix_length,
                     "action_index": action_index,
                     "denoising_steps": config.denoising_steps,
                     "policy_metadata": _metadata_for_evidence(action_chunk.metadata),

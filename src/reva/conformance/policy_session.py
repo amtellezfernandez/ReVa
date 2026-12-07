@@ -10,7 +10,7 @@ from enum import Enum
 from typing import Any, Callable, Literal
 
 from ..contracts import ActionChunk, Observation, Policy
-from .action_semantics import ActionSpec, validate_action
+from .action_semantics import ActionSpec, validate_action_chunk
 from .task_conditioning import conditioning_evidence
 
 
@@ -233,7 +233,7 @@ class PolicySession:
                 latency_ns=latency,
             )
         if self.action_spec is not None:
-            errors = tuple(validate_action(result.actions, self.action_spec))
+            errors = tuple(validate_action_chunk(result.actions, self.action_spec))
             if errors:
                 return self._rejected("invalid_action", "; ".join(errors), errors, latency)
         if cache_key is not None and not cache_hit:
@@ -278,7 +278,8 @@ class PolicySession:
         timed_out = False
         try:
             return future.result(timeout=timeout_s)
-        except TimeoutError:
+        except (TimeoutError, FutureTimeoutError):
+            # Future.result uses a distinct timeout exception on Python 3.10.
             timed_out = True
             self._pending_prediction = future
             raise

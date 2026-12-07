@@ -47,6 +47,44 @@ It requires no numerical-library dependency. Record the original dtype,
 observation identity and compared boundary separately. Numerical agreement
 alone does not establish trace identity, action semantics or task equivalence.
 
+## Fixed-horizon chunk execution
+
+For non-diffusion chunk predictors, select `denoising_steps=None`.
+Declare the actual model output bound as `max_chunk_length` in
+`ModelCapabilityProfile`, with `supports_variable_action_horizon=False`
+for a fixed-horizon predictor. For example, a native predictor returning
+ten actions per call should declare a maximum of ten; ReVa can then
+schedule prefixes of one, two, five or ten without modifying its model.
+The runner rejects impossible prefixes and short or oversized predictions
+before dispatching actions. Variable-horizon adapters may produce shorter
+chunks, and legacy adapters without a declared bound retain their existing
+short-prefix behavior.
+
+Each executed-action event records `predicted_chunk_length` and
+`planned_prefix_length` alongside the requested `action_prefix`.
+Actual execution can be shorter because an episode ends or reaches its
+step budget; count executed-action events by inference ID. These values
+distinguish output length, planned prefix and observed execution without
+assuming that recurrent processing inside a chunk persists between observations.
+
+## Native preprocessing and action boundaries
+
+Use `reva.analysis.parity.compare_native_boundaries` to compare captured
+native numeric input tensors by name and the postprocessed action vectors
+against a reference implementation, with explicit tolerances. Convert tensors
+to host numeric sequences first. Supply the native and adapted `ActionSpec`
+descriptions independently; equal numeric values do not qualify if units,
+ordering, labels, dimension, signal or reference frame differ. Missing inputs,
+malformed chunks and unequal shapes fail rather than broadcast.
+
+This helper compares captures, not models. The experiment must independently
+bind the raw observation identity, dtype/layout, checkpoint, preprocessing
+and postprocessing revisions using the existing capability and artifact
+records. A declared matching ActionSpec is not proof that a robot or simulator
+uses those semantics; verify against the native evaluator. At runtime,
+`PolicySession` validates each action in a chunk before dispatch using
+the configured ActionSpec.
+
 ## Stateful and offline evaluation
 
 For a recurrent adapter, verify whether its model advances state per native
