@@ -38,3 +38,23 @@ def validate_action(action: Any, spec: ActionSpec) -> list[str]:
         if not math.isfinite(value):
             errors.append(f"action[{index}] is not finite")
     return errors
+
+
+def validate_action_chunk(actions: Any, spec: ActionSpec) -> list[str]:
+    """Validate every action that the runner will dispatch, not the chunk axis."""
+    if not isinstance(actions, (list, tuple)) or not actions:
+        return ["action chunk must be a nonempty list or tuple"]
+    return [
+        f"actions[{index}]: {error}"
+        for index, item in enumerate(actions)
+        for error in validate_action(item, spec)
+    ]
+
+
+def compare_action_specs(reference: ActionSpec, candidate: ActionSpec) -> list[str]:
+    """Check declared action semantics without silently remapping either vector."""
+    return [
+        f"{name} differs"
+        for name in ("signal", "units", "dimensions", "labels", "reference_frame", "ordering_id")
+        if getattr(reference, name) != getattr(candidate, name)
+    ]

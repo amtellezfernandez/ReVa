@@ -10,7 +10,7 @@ from enum import Enum
 from typing import Any, Callable, Literal
 
 from ..contracts import ActionChunk, Observation, Policy
-from .action_semantics import ActionSpec, validate_action
+from .action_semantics import ActionSpec, validate_action_chunk
 
 
 class SessionStatus(str, Enum):
@@ -220,7 +220,7 @@ class PolicySession:
                 latency_ns=latency,
             )
         if self.action_spec is not None:
-            errors = tuple(validate_action(result.actions, self.action_spec))
+            errors = tuple(validate_action_chunk(result.actions, self.action_spec))
             if errors:
                 return self._rejected("invalid_action", "; ".join(errors), errors, latency)
         if cache_key is not None and not cache_hit:
