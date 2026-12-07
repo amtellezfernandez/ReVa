@@ -1,5 +1,18 @@
 # Refinement vs. Replanning: Inference Compute Allocation in Robot Policies
 
+**Reproduce the paper's reported success counts without downloading a model or running a simulator.**
+
+From the ReVa repository root:
+
+```bash
+uv sync --locked
+uv run --locked python examples/refinement_refresh/verify.py
+```
+
+This checks 1,120 retained episodes, including the 139/160 versus 122/160
+success comparison. It reanalyses existing results; it does not rerun them.
+[Read the paper](paper.pdf).
+
 ## Paper metadata
 
 - **Author:** [Alba María Téllez Fernández](https://amtellezfernandez.com/)

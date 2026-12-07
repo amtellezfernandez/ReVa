@@ -1,86 +1,19 @@
 # ReVa
 
-ReVa is a source-available evaluation library for testing whether
-embodied-AI results remain comparable across inference schedules, simulators,
-and physical execution paths.
+**Evaluate robot policies under different inference and execution settings.**
 
-The first implementation provides a simulator-neutral temporal scheduler and
-auditable run artifacts. Policy adapters and simulator adapters are deliberately
-small so RoboChallenge or another benchmark can retain authority over scoring,
-safety limits, and physical robot execution.
+ReVa helps researchers answer questions such as:
 
-## Research examples
+- How often should a robot policy generate a new action sequence?
+- Does additional inference computation improve task success?
+- How do changes affect latency, observation age and resource use?
 
-The [refinement-versus-refresh SmolVLA case study](examples/refinement_refresh/)
-shows how retained outcomes from a published study map to ReVa's paired
-analysis while preserving the boundary between historical evidence and new
-ReVa-produced runs.
+Bring your own model and simulator. ReVa runs the evaluation, records results
+and helps compare settings. Your simulator or benchmark defines task success.
 
-[**Outcome Recovery**](examples/outcome_recovery/README.md) shows how to
-specify matched nominal/intervention continuations with the existing
-ReVa campaign APIs. It can freeze a study without a simulator and
-accepts a caller-owned native evaluator for actual outcomes. It is a research
-application, **not** a separate execution framework or proof of recovery
-improvement. See [research application ownership](docs/research-applications.md).
+## Try it in a minute
 
-## Quick start
-
-For a reproducible contributor environment, use the committed `uv.lock`:
-
-```bash
-uv sync --locked --extra dev
-uv run --locked ruff check .
-uv run --locked python -m pytest
-```
-
-`uv sync --locked --extra dev` installs ReVa editably with the locked
-contributor dependencies.
-
-The distribution and import namespace are lowercase. Use the short alias `rv`
-in Python when it improves readability:
-
-```python
-import reva as rv
-```
-
-### Author a paired study
-
-The Python authoring helpers reduce condition-matrix boilerplate while still
-compiling through ReVa's strict campaign validator:
-
-```python
-from pathlib import Path
-
-from reva import PairedStudy, condition_grid, simulator_environment
-
-study = PairedStudy(
-    name="refinement-refresh",
-    task_id="held-out-task",
-    conditions=condition_grid(
-        generation_effort=[2, 5],
-        actions_before_refresh=[2, 5],
-    ),
-    seeds=(11, 12, 13),
-    environments=(simulator_environment("native-simulator"),),
-)
-
-plan = study.freeze()
-plan.write(Path("frozen-plan.json"))
-```
-
-The helpers do not execute a policy, infer scoring semantics, or authorize a
-physical robot. The resulting plan uses the same identities, protocol envelope,
-validation, and digest as a hand-written campaign specification.
-
-The authoring and frozen-plan core is checked on Linux, macOS, and Windows;
-the full suite is checked on Python 3.10 through 3.13.
-Simulator adapters and external-process integrations retain their own platform
-requirements and must be qualified in the environment that executes them.
-
-## Run and inspect a local campaign
-
-The dependency-free mock path checks the scheduler, evidence writer, and report
-pipeline without claiming simulator or model validity:
+Install with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv tool install reva
@@ -88,44 +21,78 @@ reva smoke
 reva verify runs/smoke
 ```
 
-`reva verify` checks the standalone rollout bundle written by `reva smoke`.
-`--audit-output` is reserved for a frozen campaign directory, whose
-plan, attempt ledger, and runtime receipts support campaign-level claims.
+This runs three small mock episodes. No GPU, model download or simulator
+installation is required. Results are saved in `runs/smoke`; open
+`summary.json` there to see successes, policy calls and timing.
+The mock checks the evaluation workflow, not robot performance.
 
-Inspect optional simulator and model-adapter availability before scheduling a
-real evaluation:
+## Run your first comparison
+
+For the latest source code and examples:
 
 ```bash
-reva readiness
+git clone https://github.com/maatinstitute/ReVa.git
+cd ReVa
+uv sync --locked
+uv run --locked python examples/first_evaluation.py
 ```
 
-## Documentation
+The example runs the same three mock episodes with two replanning settings:
 
-- [Workflow and CLI reference](docs/workflows.md): campaign execution, artifact
-  verification, recovery, demos, and integration fixtures.
-- [Architecture](docs/architecture.md): ownership, execution, evidence, and
-  adapter boundaries.
-- [Resource preflight](docs/resource-preflight.md): RAM, VRAM, and optional
-  runtime checks before execution.
-- [Visual VLA transport](docs/visual-vla-transport.md): local image transport and
-  the external SmolVLA boundary.
-- External model runtimes can receive frozen, condition-specific controls
-  through the persistent policy boundary.
-- [Research applications](docs/research-applications.md): how worked studies use
-  the shared execution and evidence APIs.
-- [Source attribution](docs/source-attribution.md): upstream provenance and
-  licensing boundaries.
+| Actions executed before replanning | Successful episodes | Policy calls (total) |
+| --- | --- | --- |
+| 1 | 3/3 | 12 |
+| 2 | 3/3 | 6 |
 
-## Scope
+This illustrates how changing the number of actions executed per prediction
+can change the number of model calls. Real policies may also change success
+and latency.
 
-The current release includes mock adapters for deterministic development. The
-next adapter should target one approved simulator task and one existing policy
-interface. Hardware control, emergency stops, benchmark scoring, and AGPL
-`urdf-os` code remain outside this repository.
+## Use your own model
 
-See [docs/architecture.md](docs/architecture.md) for the integration boundary.
-The hosted CI matrix verifies the supported Python versions, portable core,
-installed distribution, authoring types, and workflow security on every change.
+A model adapter can be a single Python function:
+
+```python
+import reva as rv
+
+def predict(payload, denoising_steps, seed):
+    return [1, 1]  # Replace with your model's action sequence.
+
+policy = rv.CallablePolicyAdapter(predict, policy_id="my-policy")
+```
+
+The function receives an observation and returns the actions your simulator
+can execute. ReVa decides when to request another prediction. A model without
+adjustable denoising uses `RunConfig(denoising_steps=None)`.
+
+See [write a model adapter](docs/adapter-authoring.md) for reset behavior,
+supported controls and action validation.
+
+## Where to start
+
+| I want to… | Read or run |
+| --- | --- |
+| Understand the evaluation loop | [Getting started](docs/README.md) |
+| Run a complete Python example | [First evaluation](examples/first_evaluation.py) |
+| Connect my model | [Model adapter guide](docs/adapter-authoring.md) |
+| Reproduce the paper's SmolVLA results | [Refinement vs. Replanning](examples/refinement_refresh/) |
+| Explore more studies | [Example catalogue](examples/README.md) |
+| Run on a cluster | [Cluster execution](docs/cluster-execution.md) |
+| Check available runtimes | `reva readiness` |
+| Find advanced commands | [Workflow reference](docs/workflows.md) |
+
+ReVa is a research-use, source-available library. Model weights, simulator
+assets and physical robot safety systems are supplied separately.
+
+## Contribute
+
+```bash
+uv sync --locked --extra dev
+uv run --locked ruff check .
+uv run --locked python -m pytest
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [architecture guide](docs/architecture.md).
 
 ## Citation
 

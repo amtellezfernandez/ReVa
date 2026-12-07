@@ -1,8 +1,18 @@
 # ReVa workflow reference
 
-These commands cover optional runtimes, artifact verification, campaign
-execution, recovery, and integration fixtures. Run them from a ReVa
-checkout after creating the locked environment described in the main README.
+This is the advanced command reference. For a first run, see
+[Getting started](README.md) and the [example catalogue](../examples/README.md).
+
+Find commands by task:
+
+- [Check a run](#artifact-and-source-verification)
+- [Run a local demonstration](#local-demonstration)
+- [Define and execute a campaign](#campaign-compilation-and-execution)
+- [Connect a separate model runtime](#cross-backend-and-external-runtimes)
+- [Compare native and adapted outputs](#trace-parity)
+- [Reproduce the paper's results](#refinement-and-refresh-study-imports)
+
+Run source commands from the repository root after `uv sync --locked`.
 
 ## Visual VLA execution on a constrained host
 
@@ -14,8 +24,7 @@ task-success, or normalization compatibility claim is made by these fixtures.
 
 
 ```bash
-uv run --locked python -m pytest
-reva smoke
+uv run --locked reva smoke
 ```
 
 Inspect optional backend and model-adapter readiness before scheduling work:
