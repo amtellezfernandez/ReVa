@@ -23,8 +23,9 @@ Follow the [experiment tutorial](../examples/README.md) in order:
 1. Run a small reaching task and compare two replanning settings.
 2. Change the settings and inspect the saved results.
 3. Freeze and run the same experiment as a paired study.
-4. Analyse the companion paper's retained SmolVLA outcomes.
-5. Replace the model and simulator with your own using the [adapter guide](adapter-authoring.md).
+4. Compare two native models on matched initial conditions.
+5. Design a study that varies models, settings and tasks.
+6. Replace the model and simulator with your own using the [adapter guide](adapter-authoring.md).
 
 ## Advanced topics
 

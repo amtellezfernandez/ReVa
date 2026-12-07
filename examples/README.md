@@ -1,9 +1,8 @@
 # Learn ReVa by running an experiment
 
-**Research question:** How often should a policy generate a new action chunk?
-
-We use a small reaching task, then show how the same question was investigated
-with SmolVLA in the companion paper. Start with no external model or simulator.
+Learn how to evaluate policies, compare configurations and design controlled
+robotics experiments. We use a tiny reaching environment throughout so you
+can focus on the experiment design without downloading a model or simulator.
 
 From a ReVa checkout, uv creates the Python environment automatically.
 
@@ -13,11 +12,11 @@ From a ReVa checkout, uv creates the Python environment automatically.
 | --- | --- |
 | [01_first_evaluation.py](01_first_evaluation.py) | Run and change an experiment. |
 | [02_paired_study.py](02_paired_study.py) | Freeze, execute and resume the same study. |
-| [03_paper_results.py](03_paper_results.py) | Analyse retained real benchmark outcomes. |
+| [03_compare_policies.py](03_compare_policies.py) | Connect native models and compare them on matched episodes. |
+| [04_design_a_study.py](04_design_a_study.py) | Evaluate multiple models and settings across tasks. |
 
-The shared toy model is in `_shared/`. Paper data and PDF are in
-[refinement_refresh/](refinement_refresh/). Everything else is in
-[advanced/](advanced/).
+The shared model and environment are in `_shared/`. Optional integrations
+are in [advanced/](advanced/). Published research is available separately.
 
 ## 1. Run your first experiment
 
@@ -82,27 +81,59 @@ plan; use `--output runs/my-new-study` when changing the design.
 The frozen plan records what you intended to run, while the results record
 what happened.
 
-## 4. See how this becomes real research
-
-The [Refinement vs. Replanning paper](refinement_refresh/) evaluates the same
-replanning question with a frozen SmolVLA policy. It also varies the amount
-of computation inside each prediction (denoising steps).
+## 4. Compare different models
 
 ```bash
-uv run examples/03_paper_results.py
+uv run examples/03_compare_policies.py
 ```
 
-This analyses retained benchmark outcomes instead of running the model.
-The paper holds the task and initial conditions matched, compares success
-alongside compute, and separates preplanned comparisons from later analyses.
-The paper's main comparison changes denoising while holding the execution
-prefix fixed, so it addresses a different control than the toy experiment.
+Two native models predict the same kind of action chunk: one always moves at
+a fixed speed, while the other uses the target position. Both face the same
+three initial positions and execution settings.
 
-## 5. Replace the toy model and environment with yours
+The fixed-speed model succeeds in 2/3 episodes; the goal-aware model succeeds
+in 3/3. The printed model-call totals include unsuccessful episodes.
+The example also calculates the paired change in model calls. These are toy
+outcomes, useful for checking the comparison procedure. For a real experiment,
+use the saved episode summaries to compare steps, duration, policy latency,
+observation age and available resource measurements alongside success.
 
-Follow the [adapter guide](../docs/adapter-authoring.md). Replace the
-prediction function and simulator methods in the shared reaching model. Once native
-outputs and resets agree, move the same adapters into the paired study.
+Read [_shared/native_models.py](_shared/native_models.py) to see how to wrap
+a native prediction method and validate its output. Try your own policy by
+replacing one model. For a different task target, run:
+
+```bash
+uv run examples/03_compare_policies.py --target 5
+```
+
+## 5. Design a larger experiment
+
+```bash
+uv run examples/04_design_a_study.py
+```
+
+This combines two models, two execution prefixes, two task targets and three
+seeds: 24 attempts. Each task has its own frozen plan and results.
+The example prints success and model calls for each model and setting, separately
+for each task. It does not pool task success or claim generalization.
+
+Edit `MODELS`, `PREFIXES`, `TARGETS` and `SEEDS` at the top of
+[04_design_a_study.py](04_design_a_study.py) to ask your own question.
+Add new model names and factories in [_shared/native_models.py](_shared/native_models.py).
+Use a new `--output` when changing the study design or model implementation;
+the same output resumes the existing plan and does not rerun completed attempts.
+
+## 6. Connect your own robotics stack
+
+Follow the [adapter guide](../docs/adapter-authoring.md) to replace the
+shared toy simulator and models with your native interfaces. The same
+evaluation and study code can be reused across projects.
+
+## Research case studies
+
+[Refinement vs. Replanning](refinement_refresh/) includes the paper and a
+separate command to verify the retained SmolVLA outcomes. It illustrates one
+application of ReVa; reading or reproducing it is optional.
 
 ## When you need more
 

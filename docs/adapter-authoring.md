@@ -19,7 +19,13 @@ This is the policy used in the runnable
 [first evaluation](../examples/01_first_evaluation.py). Its scalar actions are
 for the example line simulator only.
 
-## 2. Replace the prediction with your model
+## 2. Compare two native models
+
+Run `uv run examples/03_compare_policies.py` to see the same adapter pattern
+with two native prediction classes. The complete wrappers and output checks
+are in [native_models.py](../examples/_shared/native_models.py).
+
+## 3. Replace the prediction with your model
 
 Inside the function, read the observation from `payload`, apply your model's
 usual preprocessing, generate the full chunk, and convert each action into
@@ -36,7 +42,7 @@ determined by the simulator, not by the adapter.
 Return a sequence of actions for one observation, without a batch dimension.
 Let ReVa decide how many actions to execute before requesting the next chunk.
 
-## 3. Connect your simulator
+## 4. Connect your simulator
 
 The [shared reaching model](../examples/_shared/reaching.py) contains
 `LineSimulator`, a complete simulator adapter. It implements six methods:
@@ -53,7 +59,7 @@ The [shared reaching model](../examples/_shared/reaching.py) contains
 ReVa accepts these objects directly in `rv.run_episodes`. There is no registry
 or configuration file required for a local Python experiment.
 
-## 4. Declare which settings your model supports
+## 5. Declare which settings your model supports
 
 For a model without denoising, use:
 
@@ -70,7 +76,7 @@ the native model inside your prediction function. Then set
 `supported_denoising_steps={2, 5}` when constructing the adapter.
 Only declare values that actually change the native computation.
 
-## 5. Reset and validate
+## 6. Reset and validate
 
 For a stateful or stochastic model, provide a `resetter(seed)` function that
 resets its history, cached actions and random generators as appropriate.
@@ -101,7 +107,7 @@ model's supported controls, observation and action specifications, and
 checkpoint identity in the run metadata. See the
 [capability definition](../src/reva/contracts.py) for its fields.
 
-## 6. Check before running a study
+## 7. Check before running a study
 
 Compare your adapter's output with the native model on identical observations.
 Check that resets and executed prefixes behave as intended, and confirm that

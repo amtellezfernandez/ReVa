@@ -10,6 +10,9 @@ class LineSimulator:
 
     simulator_id = "line-simulator"
 
+    def __init__(self, target=TARGET):
+        self.target = target
+
     def reset(self, *, seed):
         self.position = seed % 3
         self.steps = 0
@@ -19,7 +22,7 @@ class LineSimulator:
         return rv.Observation(
             sequence=self.steps,
             sim_time_s=self.steps * 0.1,
-            payload={"position": self.position, "target": TARGET},
+            payload={"position": self.position, "target": self.target},
         )
 
     def step(self, action):
@@ -28,7 +31,7 @@ class LineSimulator:
         return self.observe()
 
     def is_success(self):
-        return self.position == TARGET
+        return self.position == self.target
 
     def is_done(self):
         return self.is_success()

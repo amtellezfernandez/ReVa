@@ -1,9 +1,11 @@
 # ReVa
 
-**Evaluate robot policies under different inference and execution settings.**
+**Design, run and compare robotics experiments.**
 
 ReVa helps researchers answer questions such as:
 
+- How do two robot policies compare on the same tasks?
+- How does performance change across environments and execution settings?
 - How often should a robot policy generate a new action sequence?
 - Does additional inference computation improve task success?
 - How do changes affect latency, observation age and resource use?
@@ -49,7 +51,7 @@ and latency. Change the episode count with
 `uv run examples/01_first_evaluation.py --episodes 12`.
 
 **Next:** follow the [experiment tutorial](examples/README.md) to inspect
-results, freeze a study, and apply the same comparison to the paper.
+results, compare different models, and design a study across tasks.
 
 ## Use your own model
 
@@ -80,7 +82,9 @@ supported controls and action validation.
 | Understand the evaluation loop | [Getting started](docs/README.md) |
 | Run a complete Python example | [First evaluation](examples/01_first_evaluation.py) |
 | Connect my model | [Model adapter guide](docs/adapter-authoring.md) |
-| Reproduce the paper's SmolVLA results | [03 — Paper results](examples/03_paper_results.py) |
+| Compare models | [03 — Compare policies](examples/03_compare_policies.py) |
+| Design an experiment across tasks and settings | [04 — Design a study](examples/04_design_a_study.py) |
+| Explore published research | [SmolVLA case study](examples/refinement_refresh/) |
 | Explore more studies | [Example catalogue](examples/README.md) |
 | Run on a cluster | [Cluster execution](docs/cluster-execution.md) |
 | Check available runtimes | `uv run reva readiness` |
