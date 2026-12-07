@@ -1,28 +1,46 @@
-# Define a study in a file
+# Share an experiment as a configuration file
 
-Start with the [Python paired study](../../02_paired_study.py). You can also describe
-the same kinds of settings in a JSON file when distributing a study to other
-researchers or workers.
+Use a configuration file when a study needs to be reviewed, repeated or
+distributed to other researchers. The [Python paired study](../../02_paired_study.py)
+is the simpler starting point for writing experiments.
 
-Each file specifies the task, policy, environment, initial seeds and settings.
-ReVa validates them and creates a frozen plan before running attempts.
-
-## Try an external-runtime campaign
+## Run
 
 ```bash
-uv run reva --campaign-spec examples/advanced/campaigns/external-process.json --execute-registry --output runs/external-process --audit
+uv run reva --campaign-spec examples/advanced/campaigns/mock-worldepisode.json --execute-mock --output runs/mock-worldepisode --plan-output runs/mock-worldepisode-plan.json --audit
 ```
 
-This runs two mock episodes using separate policy and simulator processes.
-It requires no model weights. Read the [external runtime explanation](../external_runtime/README.md)
-before replacing either process with a real runtime.
+This freezes two settings and two seeds, runs four mock attempts and audits
+their records. It needs no external runtime.
 
-The other files are advanced fixtures:
+## Change
 
-- `trace-policy.json`: replay stored policy outputs for a known observation sequence.
-- `mock-robustness.json` and `mock-robustness-interventions.json`: inputs for the mock disturbance comparison.
-- `mock-worldepisode.json`: scenario identity and execution metadata.
-- `approved-physical-boundary.json`: a disabled physical execution boundary; it does not run hardware.
+Each configuration describes a study:
+
+| Section | What to specify |
+| --- | --- |
+| `task` | Benchmark task and revision. |
+| `model` | Model adapter and configuration. |
+| `environments` | Simulator or evaluation environments. |
+| `evaluation` | Settings, seeds and repetitions. |
+
+Use a new output path after changing a study or model. To freeze a plan
+without running it, omit `--execute-mock` and `--audit`.
+
+## Results
+
+The command writes a frozen plan and records the attempts under
+`runs/mock-worldepisode/`. Individual attempts retain their manifest,
+episode events and summary.
+
+## Other configurations
+
+| File | Purpose |
+| --- | --- |
+| [external-process.json](external-process.json) | Run separate model and simulator processes; see [external runtime guide](../external_runtime/). |
+| [trace-policy.json](trace-policy.json) | Replay a saved prediction trace. |
+| [mock-robustness.json](mock-robustness.json) | Plan a mock disturbance study with [its intervention definitions](mock-robustness-interventions.json). |
+| [approved-physical-boundary.json](approved-physical-boundary.json) | Illustrate a disabled physical environment. It does not authorize or run hardware. |
 
 See [campaign commands](../../../docs/workflows.md#campaign-compilation-and-execution)
-for plan compilation, auditing and cluster execution.
+for other execution modes.
