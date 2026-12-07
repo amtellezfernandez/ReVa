@@ -25,13 +25,13 @@ task-success, or normalization compatibility claim is made by these fixtures.
 
 
 ```bash
-uv run reva smoke
+uvx reva
 ```
 
 Inspect optional backend and model-adapter readiness before scheduling work:
 
 ```bash
-uv run reva readiness
+uv run reva --readiness
 ```
 
 Readiness now includes a hardware-memory snapshot. To reject estimated per-worker
@@ -506,10 +506,10 @@ uv run reva \
   --plan-output /tmp/smolvla-pilot-reva-plan.json
 ```
 
-The importer verifies the upstream `robopad.proposed_evaluation_plan` schema,
-the canonical schedule digest, contiguous identities, and duplicate planned
-runs. The resulting plan records the source file digest and retains every
-source schedule row for independent audit.
+The importer verifies the supplied upstream plan schema, canonical schedule
+digest, contiguous identities, and duplicate planned runs. The resulting plan
+records the source file digest and retains every source schedule row for
+independent audit.
 
 Callers with a separately frozen runtime envelope can pass it as
 `execution_protocol={"M": ..., "S": ..., "P": ...}` to

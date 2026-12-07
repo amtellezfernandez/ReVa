@@ -1,5 +1,17 @@
 # Connect a model or simulator
 
+```text
+your model  ──predict(observation)──▶  ReVa  ──step(action)──▶  your benchmark
+     ▲                                      │                         │
+     └──────────── reset(seed) ◀───────────┴──── outcome + evidence ──┘
+```
+
+Replace the two ends of this line, not the evaluation loop:
+
+1. wrap the model's native prediction function;
+2. wrap the benchmark's native reset/step/success functions;
+3. run the same comparison and verify it against the native path.
+
 **Start with a working comparison:**
 
 ```bash

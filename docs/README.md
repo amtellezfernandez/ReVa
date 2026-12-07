@@ -7,9 +7,11 @@ installed. uv sets up the environment automatically.
 uv run examples/01_first_evaluation.py
 ```
 
-This compares two settings on the same three starting positions. Each
-setting succeeds three times; the two settings use nine and five model
-calls respectively. The toy task needs no model download or GPU.
+![Swap models or plug in a benchmark](assets/reva-workflow.svg)
+
+The shortest path is: run the toy example, replace the policy adapter, then
+replace the simulator adapter if you have your own benchmark. You do not need
+to learn the campaign CLI first.
 
 ## What do you want to do?
 
@@ -23,6 +25,9 @@ calls respectively. The toy task needs no model download or GPU.
 | Find and check the files from a run | [Read and verify results](results.md) |
 | Run a model in a separate environment | [External runtimes](../examples/advanced/external_runtime/) |
 | Check memory or run on a cluster | [Resource checks](resource-preflight.md) · [Cluster execution](cluster-execution.md) |
+
+The first example uses three fixed starting positions and no model download or
+GPU. Its purpose is to show the wiring, not to make a scientific claim.
 
 ## Reference
 

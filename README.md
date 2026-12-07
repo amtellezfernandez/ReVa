@@ -11,7 +11,12 @@
 
 [Connect a model](docs/adapter-authoring.md) · [Build a benchmark](docs/benchmark-adapter.md#build-your-own-benchmark)
 
-## Try it
+**The plug-and-play idea:** keep the benchmark fixed and swap Model A for
+Model B, or keep a model fixed and plug in a benchmark you built yourself.
+Only the adapter changes; the run, comparison, and evidence checks stay the
+same.
+
+## Try it in one minute
 
 With [uv](https://docs.astral.sh/uv/) installed:
 
@@ -19,7 +24,11 @@ With [uv](https://docs.astral.sh/uv/) installed:
 uvx reva
 ```
 
-One mock episode. No GPU or model download. Results in `runs/smoke/`.
+That runs a one-episode example with no GPU, model download, or repository
+checkout. It prints the result and writes evidence to `runs/smoke/`.
+
+You do **not** need `uv sync`, a dev extra, or a configuration file for this
+first example. Optional extras are shown next to the example that needs them.
 
 For the latest tutorials:
 

@@ -7,7 +7,7 @@ physics engine, a tensor offloader, or a general GPU memory allocator.
 
 ## Inspect hardware
 
-`reva readiness` reports simulator/model dependencies and
+`reva --readiness` reports simulator/model dependencies and
 adds a `hardware` object. The zero-dependency probe reads Linux MemAvailable,
 respects cgroup v2 `memory.max`/`memory.current` when present, and attempts to
 read NVIDIA GPU free/total memory via `nvidia-smi`. On other systems, available

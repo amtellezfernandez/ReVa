@@ -23,7 +23,7 @@ Keep task failures separate from attempts that errored or never ran.
 For the first tutorial, verify one setting's files:
 
 ```bash
-uv run reva verify runs/first-evaluation/h1
+uv run reva --verify-artifact runs/first-evaluation/h1
 ```
 
 Replace the path if the script created a timestamped output directory.

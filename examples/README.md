@@ -127,7 +127,7 @@ The basic run directories contain:
 | `manifest.json` | Recorded evaluation configuration. |
 
 For example, verify the first run with
-`uv run reva verify runs/first-evaluation/h1`. Use the actual path printed
+`uv run reva --verify-artifact runs/first-evaluation/h1`. Use the actual path printed
 by the script if it created a new directory. Tutorials 01, 03 and 05 preserve
 existing runs by adding a timestamp to a reused output path.
 
