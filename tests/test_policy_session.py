@@ -247,3 +247,43 @@ def test_declared_observation_mode_enforces_ingest_order():
         raise AssertionError("duplicate ingest accepted")
     assert session.predict(Observation(1, 0.1)).status == "missing_observation_ingest"
     session.stop()
+
+
+def test_policy_session_validates_each_action_in_chunk():
+    session = _session(StubPolicy(ActionChunk(([0.1, 0.2], [0.3, 0.4], [0.5, 0.6]))))
+    session.initialize(seed=1)
+    session.start()
+    frames = [ModalityFrame("image", 990), ModalityFrame("state", 995)]
+    assert session.predict(Observation(0, 0.0), frames=frames, now_ns=1000).accepted
+    session.policy.result = ActionChunk(([0.1, 0.2], [0.3, float("nan")]))
+    result = session.predict(Observation(1, 0.1), frames=frames, now_ns=1000)
+    assert result.status == "invalid_action"
+    assert "actions[1]" in result.errors[0]
+    session.policy.result = ActionChunk((0.1, 0.2))
+    assert session.predict(Observation(2, 0.2), frames=frames, now_ns=1000).status == "invalid_action"
+    session.stop()
+
+
+def test_conditioned_recurrent_session_keeps_both_contracts():
+    from reva.contracts import ModelCapabilityProfile
+
+    class Policy(StubPolicy):
+        __reva_capabilities__ = ModelCapabilityProfile(
+            "conditioned-recurrent", "custom", ("state", "goal"), "action_chunk",
+            True, True, ("success",), state_update_mode="observation",
+            task_conditioning_keys=("goal",),
+        )
+        def ingest(self, observation):
+            self.last = observation.sequence
+
+    policy = Policy(ActionChunk(([0.1, 0.2], [0.3, 0.4])))
+    session = PolicySession("combined", policy, action_spec=ActionSpec("arm", "joint_position", "rad", 2))
+    session.initialize(seed=1)
+    session.start()
+    obs = Observation(0, 0.0, {"goal": "A"})
+    evidence = session.ingest(obs)
+    result = session.predict(obs)
+    assert result.accepted and result.task_conditioning_sha256 == evidence
+    assert evidence["goal"]
+    assert session.predict(Observation(0, 0.0, {"goal": "B"})).status == "missing_observation_ingest"
+    session.stop()

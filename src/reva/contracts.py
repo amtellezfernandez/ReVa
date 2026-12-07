@@ -39,6 +39,7 @@ class ModelCapabilityProfile:
     preprocessing_digest: str | None = None
     postprocessing_digest: str | None = None
     state_update_mode: Literal["stateless", "chunk_local", "prediction", "observation"] | None = None
+    task_conditioning_keys: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible frozen capability record for evidence."""
@@ -70,6 +71,8 @@ class ModelCapabilityProfile:
         }
         if self.state_update_mode is not None:
             result["state_update_mode"] = self.state_update_mode
+        if self.task_conditioning_keys:
+            result["task_conditioning_keys"] = list(self.task_conditioning_keys)
         return result
 
     def supports(self, metric: str) -> bool:
@@ -123,6 +126,11 @@ class ModelCapabilityProfile:
             issues.append("invalid state_update_mode")
         if self.state_update_mode in ("prediction", "observation") and self.supports_cached_predictions:
             issues.append("persistent state is incompatible with cached predictions")
+        keys = self.task_conditioning_keys
+        if (not isinstance(keys, (tuple, list))
+                or not all(isinstance(key, str) and key.strip() for key in keys)
+                or len(set(keys)) != len(keys)):
+            issues.append("task_conditioning_keys must be unique nonempty strings")
         if not self.input_modalities:
             issues.append("input_modalities must not be empty")
         if not self.supported_metrics:

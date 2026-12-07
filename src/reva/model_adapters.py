@@ -204,7 +204,7 @@ def _profile_from_mapping(value: Any) -> ModelCapabilityProfile:
     if not isinstance(value, Mapping):
         raise TypeError("capabilities must be a mapping")
     payload = dict(value)
-    for name in ("input_modalities", "supported_metrics", "runtime_controls", "timing_signals"):
+    for name in ("input_modalities", "supported_metrics", "runtime_controls", "timing_signals", "task_conditioning_keys"):
         if name in payload:
             raw = payload[name]
             if isinstance(raw, (str, bytes)):

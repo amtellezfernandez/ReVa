@@ -10,7 +10,8 @@ from enum import Enum
 from typing import Any, Callable, Literal
 
 from ..contracts import ActionChunk, Observation, Policy
-from .action_semantics import ActionSpec, validate_action
+from .action_semantics import ActionSpec, validate_action_chunk
+from .task_conditioning import conditioning_evidence
 
 
 class SessionStatus(str, Enum):
@@ -56,6 +57,7 @@ class PredictionResult:
     errors: tuple[str, ...] = ()
     execution_strategy: str = "sync"
     cache_hit: bool = False
+    task_conditioning_sha256: dict[str, str] = field(default_factory=dict)
 
     @property
     def accepted(self) -> bool:
@@ -138,7 +140,12 @@ class PolicySession:
             )
         return self._transition(SessionStatus.STOPPED, event="stop", code="stopped")
 
-    def ingest(self, observation: Observation) -> None:
+    def _conditioning_evidence(self, observation: Observation) -> dict[str, str]:
+        capabilities = getattr(self.policy, "__reva_capabilities__", None)
+        return conditioning_evidence(observation.payload,
+                                     getattr(capabilities, "task_conditioning_keys", ()))
+
+    def ingest(self, observation: Observation) -> dict[str, str]:
         """Advance declared recurrent state independently of action generation."""
         if self.status is not SessionStatus.RUNNING:
             raise RuntimeError("observation ingest requires a running policy session")
@@ -152,9 +159,11 @@ class PolicySession:
         if not callable(ingest):
             raise TypeError("stateful observation updates require policy.ingest")
         try:
+            evidence = self._conditioning_evidence(observation)
             ingest(observation)
             self._last_ingested_sequence = observation.sequence
             self._last_ingested_observation = observation
+            return evidence
         except Exception as exc:
             self._fail("policy_ingest_failed", repr(exc))
             raise
@@ -203,6 +212,10 @@ class PolicySession:
         modality_errors = self.validate_modalities(frames, now_ns=now_ns)
         if modality_errors:
             return self._rejected("invalid_modalities", "; ".join(modality_errors), modality_errors)
+        try:
+            conditioning = self._conditioning_evidence(observation)
+        except ValueError as exc:
+            return self._rejected("invalid_task_conditioning", str(exc))
         started = clock_ns()
         cache_hit = False
         try:
@@ -236,7 +249,7 @@ class PolicySession:
                 latency_ns=latency,
             )
         if self.action_spec is not None:
-            errors = tuple(validate_action(result.actions, self.action_spec))
+            errors = tuple(validate_action_chunk(result.actions, self.action_spec))
             if errors:
                 return self._rejected("invalid_action", "; ".join(errors), errors, latency)
         if cache_key is not None and not cache_hit:
@@ -249,6 +262,7 @@ class PolicySession:
             latency,
             execution_strategy=self.execution_strategy,
             cache_hit=cache_hit,
+            task_conditioning_sha256=conditioning,
         )
 
     def _invoke(
