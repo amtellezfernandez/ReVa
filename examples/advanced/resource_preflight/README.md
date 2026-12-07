@@ -4,7 +4,7 @@ Before running a large evaluation, inspect available memory and installed
 simulation/model dependencies:
 
 ```bash
-uv run reva readiness
+uv run reva --readiness
 ```
 
 ## Run a physics diagnostic
