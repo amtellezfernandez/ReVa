@@ -21,6 +21,7 @@ from reva.analysis import parity
 from reva.cli import main
 
 assert parity.PolicyParityReport(0, 0, ()).equrevaent
+assert reva.compare_numeric_arrays([0.0], [0.125], atol=0.125, rtol=0).within_tolerance
 assert callable(main)
 """
     result = subprocess.run(

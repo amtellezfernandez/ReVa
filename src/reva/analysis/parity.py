@@ -2,12 +2,116 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
 from ..contracts import ActionChunk, Observation, ObservationIngestingPolicy, Policy
 from ..integrations.policy_trace import TracePolicy
+
+
+@dataclass(frozen=True)
+class NumericParityReport:
+    """Observed numeric agreement, separate from exact trace identity."""
+
+    shape: tuple[int, ...]
+    compared_components: int
+    different_components: int
+    outside_tolerance_components: int
+    max_absolute_error: float
+    atol: float
+    rtol: float
+
+    @property
+    def exact_equal(self) -> bool:
+        """Numeric equality, not byte or dtype identity."""
+        return self.different_components == 0
+
+    @property
+    def within_tolerance(self) -> bool:
+        return self.outside_tolerance_components == 0
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "schema": "reva_numeric_parity_report_v1",
+            "shape": list(self.shape),
+            "compared_components": self.compared_components,
+            "different_components": self.different_components,
+            "outside_tolerance_components": self.outside_tolerance_components,
+            "max_absolute_error": self.max_absolute_error,
+            "exact_equal": self.exact_equal,
+            "within_tolerance": self.within_tolerance,
+            "atol": self.atol,
+            "rtol": self.rtol,
+            "relative_to": "reference",
+        }
+
+
+def compare_numeric_arrays(
+    reference: object, candidate: object, *, atol: float, rtol: float
+) -> NumericParityReport:
+    """Compare aligned finite numeric scalars or rectangular nested sequences.
+
+    A component passes when ``abs(candidate - reference) <= atol +
+    rtol * abs(reference)``. Tolerances are explicit, nonnegative and finite.
+    Numeric values must be finite and representable without conversion loss
+    in Python float precision. Empty and ragged arrays are rejected. Convert
+    external arrays or tensors to host sequences before calling this helper.
+
+    This comparison does not establish observation identity, dtype identity,
+    action semantics, or task equivalence. Exact trace checks are unchanged.
+    """
+    absolute = _finite_float(atol, "atol")
+    relative = _finite_float(rtol, "rtol")
+    if absolute < 0 or relative < 0:
+        raise ValueError("tolerances must be nonnegative")
+
+    left: list[float] = []
+    right: list[float] = []
+    shape = _flatten_numeric(reference, left)
+    if _flatten_numeric(candidate, right) != shape:
+        raise ValueError("numeric arrays must have identical shapes")
+
+    different = outside = 0
+    maximum = 0.0
+    for expected, observed in zip(left, right):
+        error = abs(observed - expected)
+        limit = absolute + relative * abs(expected)
+        if not math.isfinite(error) or not math.isfinite(limit):
+            raise ValueError("numeric comparison exceeds finite arithmetic range")
+        different += expected != observed
+        outside += error > limit
+        maximum = max(maximum, error)
+    return NumericParityReport(shape, len(left), different, outside, maximum, absolute, relative)
+
+
+def _finite_float(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label} must be a finite real number")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{label} exceeds finite arithmetic range") from exc
+    if not math.isfinite(number):
+        raise ValueError(f"{label} must be a finite real number")
+    if number != value:
+        raise ValueError(f"{label} cannot be represented without conversion loss")
+    return number
+
+
+def _flatten_numeric(value: object, result: list[float]) -> tuple[int, ...]:
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        if not len(value):
+            raise ValueError("numeric arrays must be nonempty")
+        child_shape = _flatten_numeric(value[0], result)
+        for child in value[1:]:
+            if _flatten_numeric(child, result) != child_shape:
+                raise ValueError("numeric arrays must be rectangular")
+        return (len(value), *child_shape)
+    result.append(_finite_float(value, "array component"))
+    return ()
 
 
 @dataclass(frozen=True)

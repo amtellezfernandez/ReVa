@@ -20,6 +20,35 @@ the same initial state was selected. In a LIBERO runtime with an initial-state
 cursor, freeze the selected state explicitly and check the cursor behavior
 across resets and automatic resets.
 
+## Numerical agreement
+
+Exact trace comparisons are the default. If a comparison intentionally permits
+numerical differences, choose tolerances before inspecting outcomes and use
+the separate numeric comparison helper:
+
+```python
+import reva as rv
+
+reference = [[0.0, 1.0]]
+candidate = [[0.0001, 1.0]]
+report = rv.compare_numeric_arrays(reference, candidate, atol=0.001, rtol=0.0)
+print(report.exact_equal)       # False
+print(report.within_tolerance)  # True
+```
+
+The values here are illustrative, not recommended tolerances. Every component
+must satisfy `abs(candidate - reference) <= atol + rtol * abs(reference)`.
+Shapes must match; empty, ragged, nonfinite or nonnumeric inputs are rejected.
+The helper accepts finite Python numeric scalars and rectangular sequences;
+convert arrays from external libraries to host sequences before comparison.
+Use `report.to_dict()` to retain JSON-compatible evidence with component
+counts, maximum absolute error, tolerances and the reference denominator.
+It requires no numerical-library dependency. Record the original dtype,
+observation identity and compared boundary separately. Numerical agreement
+alone does not establish trace identity, action semantics or task equivalence.
+
+## Stateful and offline evaluation
+
 For a recurrent adapter, verify whether its model advances state per native
 observation, per policy call, or only inside a single predicted chunk.
 Use `compare_recurrent_policy_outputs` for explicitly scheduled state-update
