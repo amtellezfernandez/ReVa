@@ -352,6 +352,14 @@ def _execute_episode(
             status="invalid_action_schedule",
             error=ValueError("Requested action_prefix exceeds declared max_chunk_length"),
         )
+    mode = session.state_update_mode
+    if mode is not None and config.ingest_every_step != (mode == "observation"):
+        return _failed_episode(
+            episode_id, start, steps, policy_calls, observation_count, ages, latencies,
+            config, events, pair_id=pair_id, condition_id=condition_id,
+            status="invalid_state_update_schedule",
+            error=ValueError("ingest_every_step conflicts with declared state_update_mode"),
+        )
     pending_ingest = config.ingest_every_step
     termination_reason = "max_episode_steps"
     while not simulator.is_done() and steps < config.max_episode_steps:

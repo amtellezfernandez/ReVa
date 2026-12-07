@@ -38,6 +38,7 @@ class ModelCapabilityProfile:
     checkpoint_digest: str | None = None
     preprocessing_digest: str | None = None
     postprocessing_digest: str | None = None
+    state_update_mode: Literal["stateless", "chunk_local", "prediction", "observation"] | None = None
     task_conditioning_keys: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
@@ -68,6 +69,8 @@ class ModelCapabilityProfile:
             "preprocessing_digest": self.preprocessing_digest,
             "postprocessing_digest": self.postprocessing_digest,
         }
+        if self.state_update_mode is not None:
+            result["state_update_mode"] = self.state_update_mode
         if self.task_conditioning_keys:
             result["task_conditioning_keys"] = list(self.task_conditioning_keys)
         return result
@@ -117,6 +120,12 @@ class ModelCapabilityProfile:
                 isinstance(value, str) and bool(value) for value in values
             ):
                 issues.append(f"{name} must be a sequence of non-empty strings")
+        if self.state_update_mode is not None and self.state_update_mode not in (
+            "stateless", "chunk_local", "prediction", "observation"
+        ):
+            issues.append("invalid state_update_mode")
+        if self.state_update_mode in ("prediction", "observation") and self.supports_cached_predictions:
+            issues.append("persistent state is incompatible with cached predictions")
         keys = self.task_conditioning_keys
         if (not isinstance(keys, (tuple, list))
                 or not all(isinstance(key, str) and key.strip() for key in keys)
