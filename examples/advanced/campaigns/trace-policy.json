@@ -8,7 +8,7 @@
   "model": {
     "adapter": "trace",
     "adapter_config": {
-      "path": "examples/traces/mock-reference-policy.jsonl",
+      "path": "examples/advanced/traces/mock-reference-policy.jsonl",
       "trace_sha256": "0d3c01fcfd0e19bff30bbbddc79fef17116d4f511766ac0267d94d0df4f62abd"
     }
   },

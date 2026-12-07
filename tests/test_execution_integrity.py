@@ -366,7 +366,7 @@ def test_robochallenge_mock_client_round_trips_through_audit():
         ]
     )
     completed = subprocess.run(
-        [sys.executable, str(root / "examples/external_runtime/robochallenge_mock.py")],
+        [sys.executable, str(root / "examples/advanced/external_runtime/robochallenge_mock.py")],
         input=request_lines + "\n",
         text=True,
         capture_output=True,

@@ -43,7 +43,7 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-cp -R "$ROOT/examples/urdf_studio_so101_cube/." "$STAGING/"
+cp -R "$ROOT/examples/advanced/urdf_studio_so101_cube/." "$STAGING/"
 cp -R "$URDF_STUDIO_ROOT/web/public/demo/assets" "$STAGING/assets"
 "$URDF_STUDIO_PYTHON" "$ROOT/scripts/prepare_urdf_studio_robot.py" \
     "$URDF_STUDIO_ROOT/third_party/so-arm100/Simulation/SO101/so101_new_calib.urdf" \

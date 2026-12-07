@@ -18,21 +18,21 @@ mkdir -p "$OUTPUT"
 
 echo "[1/5] Frozen campaign execution"
 uv run --project "$ROOT" --locked python -m reva.cli \
-  --campaign-spec "$ROOT/examples/campaigns/mock-worldepisode.json" \
+  --campaign-spec "$ROOT/examples/advanced/campaigns/mock-worldepisode.json" \
   --plan-output "$OUTPUT/campaign-plan.json" \
   --execute-mock --workers 2 --audit \
   --output "$OUTPUT/campaign"
 
 echo "[2/5] Robustness and recovery evidence"
 uv run --project "$ROOT" --locked python \
-    "$ROOT/examples/run_mock_robustness.py" --output "$OUTPUT/robustness"
+    "$ROOT/examples/advanced/run_mock_robustness.py" --output "$OUTPUT/robustness"
 
 echo "[3/5] Matched transfer-fidelity fixture"
 uv run --project "$ROOT" --locked python \
-    "$ROOT/examples/run_mock_transfer.py" --output "$OUTPUT/transfer"
+    "$ROOT/examples/advanced/run_mock_transfer.py" --output "$OUTPUT/transfer"
 
 echo "[4/5] RoboChallenge observe/action transport boundary"
-uv run --project "$ROOT" --locked python "$ROOT/examples/run_robochallenge_mock.py" \
+uv run --project "$ROOT" --locked python "$ROOT/examples/advanced/run_robochallenge_mock.py" \
     >"$OUTPUT/robochallenge-report.json"
 cat "$OUTPUT/robochallenge-report.json"
 

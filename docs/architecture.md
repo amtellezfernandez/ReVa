@@ -86,7 +86,7 @@ Distributed workers use exclusive attempt leases and durable ledger commits.
 The policy parity harness compares canonical action-chunk digests across a
 reference and instrumented adapter. The RoboChallenge integration is
 observe-only: it validates opaque message digests and records acknowledgments.
-The JSONL audit CLI and `examples/external_runtime/robochallenge_mock.py`
+The JSONL audit CLI and `examples/advanced/external_runtime/robochallenge_mock.py`
 exercise the message boundary without pretending to provide physics, safety,
 or official scoring. Those authorities remain external.
 

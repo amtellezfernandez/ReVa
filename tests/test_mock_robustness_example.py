@@ -11,7 +11,7 @@ def test_mock_robustness_checkpoint_runs_and_preserves_pairing(tmp_path):
     completed = subprocess.run(
         [
             sys.executable,
-            str(root / "examples/run_mock_robustness.py"),
+            str(root / "examples/advanced/run_mock_robustness.py"),
             "--output",
             str(tmp_path / "run"),
         ],

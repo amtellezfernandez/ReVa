@@ -9,7 +9,7 @@ from pathlib import Path
 def test_mock_workers_checkpoint_commits_every_attempt_once(tmp_path):
     root = Path(__file__).parents[1]
     result = subprocess.run(
-        [sys.executable, str(root / "examples/run_mock_workers.py"), "--output", str(tmp_path)],
+        [sys.executable, str(root / "examples/advanced/run_mock_workers.py"), "--output", str(tmp_path)],
         text=True,
         capture_output=True,
         check=True,

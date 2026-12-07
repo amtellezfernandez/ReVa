@@ -16,7 +16,7 @@ policy = rv.CallablePolicyAdapter(predict, policy_id="line-policy")
 ```
 
 This is the policy used in the runnable
-[first evaluation](../examples/first_evaluation.py). Its scalar actions are
+[first evaluation](../examples/01_first_evaluation.py). Its scalar actions are
 for the example line simulator only.
 
 ## 2. Replace the prediction with your model
@@ -27,7 +27,7 @@ the representation expected by your simulator. For example, a model may need
 camera images and robot joint positions. The payload keys depend on your
 simulator; ReVa does not prescribe them.
 
-Try changing the prediction function in the reaching example to
+Try changing the prediction function in [the shared reaching model](../examples/_shared/reaching.py) to
 `return [0, 0]` and run it again. The policy now stays in place, so
 all three episodes should fail at the step limit. Restore the original
 function before continuing the tutorial. This shows that success is
@@ -38,7 +38,7 @@ Let ReVa decide how many actions to execute before requesting the next chunk.
 
 ## 3. Connect your simulator
 
-The same [first evaluation](../examples/first_evaluation.py) contains
+The [shared reaching model](../examples/_shared/reaching.py) contains
 `LineSimulator`, a complete simulator adapter. It implements six methods:
 
 | Method | What your simulator does |
@@ -109,4 +109,4 @@ the simulator uses the expected action representation and task success rule.
 
 When the model requires a separate environment, use the
 [persistent external runtime](workflows.md#cross-backend-and-external-runtimes).
-See [example processes](../examples/external_runtime/) for the message format.
+See [example processes](../examples/advanced/external_runtime/) for the message format.

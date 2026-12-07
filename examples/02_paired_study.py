@@ -1,4 +1,4 @@
-"""Freeze, run and audit the same reaching experiment as first_evaluation.py."""
+"""Freeze, run and audit the same reaching experiment as 01_first_evaluation.py."""
 
 import argparse
 import json
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import reva as rv
 
-from first_evaluation import LineSimulator, predict
+from _shared.reaching import LineSimulator, predict
 
 
 def main():

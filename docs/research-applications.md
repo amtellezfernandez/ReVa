@@ -3,7 +3,7 @@
 ReVa's core is intended to evaluate systems (robot policies, world models,
 agent workflows, or composed systems) with one execution/evidence contract.
 Studies may reside in `examples/` and use the same `reva` package.
-**Outcome Recovery** (`examples/outcome_recovery/`) is the first such application:
+**Outcome Recovery** (`examples/advanced/outcome_recovery/`) is the first such application:
 it uses existing `compile_campaign_spec`, `compile_counterfactual_plan`, and
 `execute_counterfactual_plan` without duplicating a scheduler, model wrapper,
 or result serializer. The folder name describes the experiment, **not a product

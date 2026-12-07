@@ -12,7 +12,7 @@ def test_lerobot_smolvla_bridge_fails_closed_without_checkpoint():
     environment = dict(os.environ)
     environment.pop("IVAL_LEROBOT_CHECKPOINT", None)
     result = subprocess.run(
-        [sys.executable, str(root / "examples/external_runtime/lerobot_smolvla_policy.py")],
+        [sys.executable, str(root / "examples/advanced/external_runtime/lerobot_smolvla_policy.py")],
         input="",
         capture_output=True,
         text=True,
@@ -32,7 +32,7 @@ def test_lerobot_smolvla_bridge_rejects_missing_checkpoint_directory(tmp_path):
     environment["IVAL_LEROBOT_CHECKPOINT"] = str(tmp_path / "missing")
     environment["IVAL_LEROBOT_CHECKPOINT_SHA256"] = "a" * 64
     result = subprocess.run(
-        [sys.executable, str(root / "examples/external_runtime/lerobot_smolvla_policy.py")],
+        [sys.executable, str(root / "examples/advanced/external_runtime/lerobot_smolvla_policy.py")],
         input="",
         capture_output=True,
         text=True,

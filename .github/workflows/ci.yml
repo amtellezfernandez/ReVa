@@ -30,7 +30,7 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --extra dev
       - run: uv run --locked python -m pytest -q
-      - run: uv run --locked python -m compileall -q src tests examples/external_runtime
+      - run: uv run --locked python -m compileall -q src tests examples/advanced/external_runtime
 
   portable-core:
     name: Portable core on ${{ matrix.os }}

@@ -90,13 +90,13 @@ retains malformed-record failures, and explicitly marks execution and official
 scoring as external.
 
 For a transport-only local mock, send JSONL requests to
-`examples/external_runtime/robochallenge_mock.py`; it emits the same canonical
+`examples/advanced/external_runtime/robochallenge_mock.py`; it emits the same canonical
 records without simulating physics or scoring.
 
 Run the checked-in observe/acknowledge/audit transport checkpoint with:
 
 ```bash
-uv run python examples/run_robochallenge_mock.py
+uv run python examples/advanced/run_robochallenge_mock.py
 ```
 
 This validates subprocess transport and payload identity only; execution and
@@ -204,11 +204,11 @@ uv run reva --campaign-spec campaign.json --plan-output campaign-plan.json
 
 An end-to-end frozen campaign example, including nested WorldEpisode identity
 binding, is provided at
-`examples/campaigns/mock-worldepisode.json`:
+`examples/advanced/campaigns/mock-worldepisode.json`:
 
 ```bash
 uv run reva \
-  --campaign-spec examples/campaigns/mock-worldepisode.json \
+  --campaign-spec examples/advanced/campaigns/mock-worldepisode.json \
   --execute-mock --workers 2 --audit \
   --output runs/mock-worldepisode
 ```
@@ -324,16 +324,16 @@ simulator installation:
 
 ```bash
 uv run reva \
-  --campaign-spec examples/campaigns/external-process.json \
+  --campaign-spec examples/advanced/campaigns/external-process.json \
   --execute-registry --workers 2 --audit \
   --output runs/external-process
 ```
 
-The example programs under `examples/external_runtime/` are deliberately small
+The example programs under `examples/advanced/external_runtime/` are deliberately small
 protocol fixtures; they do not represent model quality or physics fidelity.
 
 For a real SmolVLA checkpoint, run
-`examples/external_runtime/lerobot_smolvla_policy.py` from the separate
+`examples/advanced/external_runtime/lerobot_smolvla_policy.py` from the separate
 LeRobot environment that owns the checkpoint. Set
 `IVAL_LEROBOT_CHECKPOINT` to a local checkpoint directory,
 `IVAL_LEROBOT_CHECKPOINT_SHA256` to its reviewed lowercase SHA-256
@@ -359,7 +359,7 @@ Pass `--smolvla-manifest-sha256` and `--smolvla-summary-sha256` to require
 independent trusted digests for both input files.
 
 The approved physical-boundary example is
-`examples/campaigns/approved-physical-boundary.json`. It includes a disabled
+`examples/advanced/campaigns/approved-physical-boundary.json`. It includes a disabled
 physical environment with explicit authorization and no-retry declarations;
 compilation schedules only the enabled simulator until a separate approved
 protocol enables hardware.
@@ -385,7 +385,7 @@ uv run reva --transfer-records transfer.jsonl \
 Run the checked-in matched-backend transfer fixture with:
 
 ```bash
-uv run python examples/run_mock_transfer.py --output runs/mock-transfer
+uv run python examples/advanced/run_mock_transfer.py --output runs/mock-transfer
 ```
 
 It exercises frozen-plan compatibility, paired campaign loading, and transfer
@@ -395,7 +395,7 @@ external.
 Exercise resumable frozen-plan recovery with:
 
 ```bash
-uv run python examples/run_mock_recovery.py --output runs/mock-recovery
+uv run python examples/advanced/run_mock_recovery.py --output runs/mock-recovery
 ```
 
 The checkpoint runs a partial batch, resumes the same plan, and reports
@@ -404,7 +404,7 @@ committed, skipped, missing, and independently audited attempts.
 Exercise parallel lease-owning workers with:
 
 ```bash
-uv run python examples/run_mock_workers.py --output runs/mock-workers --workers 3
+uv run python examples/advanced/run_mock_workers.py --output runs/mock-workers --workers 3
 ```
 
 This verifies shared lease ownership and exactly-once ledger accounting for a
@@ -449,7 +449,7 @@ The checked-in mock checkpoint can be run end to end with paired nominal and
 intervention branches:
 
 ```bash
-uv run python examples/run_mock_robustness.py --output runs/mock-robustness
+uv run python examples/advanced/run_mock_robustness.py --output runs/mock-robustness
 ```
 
 It is evidence/protocol coverage only; the evaluator explicitly has no physics
@@ -477,14 +477,14 @@ frozen campaign to execute a digest-bound reference trace through the normal
 campaign ledger and simulator path.
 
 The repository includes a complete local reference campaign. Replace the
-placeholder digest in `examples/campaigns/trace-policy.json` with the SHA-256
-of `examples/traces/mock-reference-policy.jsonl`, then run it from the
+placeholder digest in `examples/advanced/campaigns/trace-policy.json` with the SHA-256
+of `examples/advanced/traces/mock-reference-policy.jsonl`, then run it from the
 repository root:
 
 ```bash
-sha256sum examples/traces/mock-reference-policy.jsonl
+sha256sum examples/advanced/traces/mock-reference-policy.jsonl
 uv run reva \
-  --campaign-spec examples/campaigns/trace-policy.json \
+  --campaign-spec examples/advanced/campaigns/trace-policy.json \
   --plan-output /tmp/reva-trace-plan.json \
   --output /tmp/reva-trace-campaign \
   --execute-registry --audit

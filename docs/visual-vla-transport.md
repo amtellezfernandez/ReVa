@@ -60,7 +60,7 @@ achieved. A faster transport does not itself reduce model-weight residency.
 
 ## Execute a real checkpoint (only with qualified assets)
 
-`examples/resource_preflight/run_visual_smolvla.py` is an optional example
+`examples/advanced/resource_preflight/run_visual_smolvla.py` is an optional example
 that uses the normal ReVa `run_episodes` runner with a real MuJoCo
 scene and the existing LeRobot SmolVLA external process. It requires:
 
@@ -76,7 +76,7 @@ synthetic `success=True` fallback. On a Linux machine with the external LeRobot
 environment and ReVa both installed:
 
 ```bash
-uv run --locked python examples/resource_preflight/run_visual_smolvla.py \
+uv run --locked python examples/advanced/resource_preflight/run_visual_smolvla.py \
   --scene /path/to/scene.xml --camera-name front \
   --checkpoint /path/to/pinned/smolvla \
   --checkpoint-sha256 <independently-reviewed-64-hex-digest> \

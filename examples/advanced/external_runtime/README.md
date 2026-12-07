@@ -1,7 +1,7 @@
 # Connect a model running in another environment
 
 If your model and simulator can run in the same Python environment, start
-with the [simple adapter](../../docs/adapter-authoring.md). You do not need
+with the [simple adapter](../../../docs/adapter-authoring.md). You do not need
 this process interface.
 
 When runtimes require different dependencies, ReVa can send observations to a
@@ -18,5 +18,5 @@ the Python executable from your model environment.
 
 The SmolVLA script illustrates checkpoint loading in a separate LeRobot
 environment. It needs an existing checkpoint and compatible input transforms;
-it is not a complete LIBERO evaluation. See [runtime details](../../docs/workflows.md#cross-backend-and-external-runtimes)
-and [image transport](../../docs/visual-vla-transport.md).
+it is not a complete LIBERO evaluation. See [runtime details](../../../docs/workflows.md#cross-backend-and-external-runtimes)
+and [image transport](../../../docs/visual-vla-transport.md).

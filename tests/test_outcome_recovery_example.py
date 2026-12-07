@@ -16,9 +16,9 @@ from reva.campaigns import (
     load_counterfactual_plan,
     load_frozen_campaign_plan,
 )
-from examples.outcome_recovery import run
+from examples.advanced.outcome_recovery import run
 
-ROOT = Path(__file__).resolve().parents[1] / "examples" / "outcome_recovery"
+ROOT = Path(__file__).resolve().parents[1] / "examples" / "advanced" / "outcome_recovery"
 
 
 def _plan():

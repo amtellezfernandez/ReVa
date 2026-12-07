@@ -10,7 +10,7 @@ from pathlib import Path
 def test_robochallenge_mock_runs_observe_acknowledge_audit_loop():
     root = Path(__file__).parents[1]
     completed = subprocess.run(
-        [sys.executable, str(root / "examples/run_robochallenge_mock.py")],
+        [sys.executable, str(root / "examples/advanced/run_robochallenge_mock.py")],
         text=True,
         capture_output=True,
         check=True,

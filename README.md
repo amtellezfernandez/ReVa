@@ -32,7 +32,7 @@ For the latest source code and examples (uv installs the dependencies automatica
 ```bash
 git clone https://github.com/maatinstitute/ReVa.git
 cd ReVa
-uv run examples/first_evaluation.py
+uv run examples/01_first_evaluation.py
 ```
 
 The example moves a simulated point toward a target on a line. It runs three
@@ -46,7 +46,7 @@ matched initial conditions with two replanning settings:
 This illustrates how changing the number of actions executed per prediction
 can change the number of model calls. Real policies may also change success
 and latency. Change the episode count with
-`uv run examples/first_evaluation.py --episodes 12`.
+`uv run examples/01_first_evaluation.py --episodes 12`.
 
 **Next:** follow the [experiment tutorial](examples/README.md) to inspect
 results, freeze a study, and apply the same comparison to the paper.
@@ -78,9 +78,9 @@ supported controls and action validation.
 | I want to… | Read or run |
 | --- | --- |
 | Understand the evaluation loop | [Getting started](docs/README.md) |
-| Run a complete Python example | [First evaluation](examples/first_evaluation.py) |
+| Run a complete Python example | [First evaluation](examples/01_first_evaluation.py) |
 | Connect my model | [Model adapter guide](docs/adapter-authoring.md) |
-| Reproduce the paper's SmolVLA results | [Refinement vs. Replanning](examples/refinement_refresh/) |
+| Reproduce the paper's SmolVLA results | [03 — Paper results](examples/03_paper_results.py) |
 | Explore more studies | [Example catalogue](examples/README.md) |
 | Run on a cluster | [Cluster execution](docs/cluster-execution.md) |
 | Check available runtimes | `uv run reva readiness` |

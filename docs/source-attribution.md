@@ -584,7 +584,7 @@ the canonical semantic validator.
   Product-specific runtimes remain external.
 
 The RoboChallenge observe-only adapter and
-`examples/external_runtime/robochallenge_mock.py` are ReVa-owned
+`examples/advanced/external_runtime/robochallenge_mock.py` are ReVa-owned
 transport fixtures, not a port of the RoboChallenge client. They preserve
 opaque payload bytes and protocol digests for boundary testing while leaving
 execution, safety, and official scoring with the external platform.

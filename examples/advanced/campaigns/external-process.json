@@ -8,7 +8,7 @@
     "adapter": "smolvla",
     "architecture": "declared-external-policy",
     "adapter_config": {
-      "command": ["python", "examples/external_runtime/mock_policy.py"],
+      "command": ["python", "examples/advanced/external_runtime/mock_policy.py"],
       "timeout_s": 5
     }
   },
@@ -22,7 +22,7 @@
       "kind": "simulator",
       "adapter": "external_command",
       "adapter_config": {
-        "command": ["python", "examples/external_runtime/mock_simulator.py"],
+        "command": ["python", "examples/advanced/external_runtime/mock_simulator.py"],
         "timeout_s": 5
       }
     }

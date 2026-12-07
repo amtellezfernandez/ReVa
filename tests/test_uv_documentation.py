@@ -11,7 +11,7 @@ def test_documented_python_commands_use_uv() -> None:
         ROOT / "README.md",
         *sorted((ROOT / "docs").glob("*.md")),
         ROOT / "examples/README.md",
-        *sorted((ROOT / "examples").glob("*/README.md")),
+        *sorted((ROOT / "examples").rglob("*/README.md")),
         *sorted((ROOT / "scripts").glob("*.sh")),
     ]
     failures: list[str] = []

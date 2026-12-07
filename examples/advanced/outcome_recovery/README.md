@@ -12,7 +12,7 @@ unqualified recovery results.
 ## 1. Freeze the design without executing anything
 
 ```bash
-uv run python examples/outcome_recovery/run.py \
+uv run python examples/advanced/outcome_recovery/run.py \
   --plan-only --output runs/outcome-recovery-plan
 ```
 
@@ -26,7 +26,7 @@ ones for the selected environment.
 ## 2. Execute with a trusted native evaluator
 
 ```bash
-uv run python examples/outcome_recovery/run.py \
+uv run python examples/advanced/outcome_recovery/run.py \
   --frozen-plan /path/to/your/campaign-plan.json \
   --interventions /path/to/your/interventions.json \
   --evaluator your_project.native_eval:evaluate \
@@ -93,5 +93,5 @@ core. This example is the destination for study-specific recipes, while
 immutable historical results and manuscripts remain in their original
 research repository.
 
-See [the migration boundary](../../docs/research-applications.md) for the existing
+See [the migration boundary](../../../docs/research-applications.md) for the existing
 study-specific modules that still need parity-gated extraction.
