@@ -1,11 +1,11 @@
 # Examples
 
-From the repository root, run `uv sync --locked` once.
+Run these commands from the repository root. uv creates the environment automatically.
 
 ## Start here
 
 ```bash
-uv run --locked python examples/first_evaluation.py
+uv run python examples/first_evaluation.py
 ```
 
 This compares one versus two actions per model call using three mock episodes

@@ -12,7 +12,8 @@ Find commands by task:
 - [Compare native and adapted outputs](#trace-parity)
 - [Reproduce the paper's results](#refinement-and-refresh-study-imports)
 
-Run source commands from the repository root after `uv sync --locked`.
+Run commands from the repository root. uv sets up the environment on first use.
+For a frozen research run, add `--locked` after `uv run` to reject changes to the lockfile.
 
 ## Visual VLA execution on a constrained host
 
@@ -24,13 +25,13 @@ task-success, or normalization compatibility claim is made by these fixtures.
 
 
 ```bash
-uv run --locked reva smoke
+uv run reva smoke
 ```
 
 Inspect optional backend and model-adapter readiness before scheduling work:
 
 ```bash
-reva readiness
+uv run reva readiness
 ```
 
 Readiness now includes a hardware-memory snapshot. To reject estimated per-worker
@@ -55,7 +56,7 @@ Verify an existing run artifact offline, optionally against a digest held by
 an independent reviewer or CI system:
 
 ```bash
-uv run --locked python -m reva.cli --verify-artifact runs/smoke \
+uv run reva --verify-artifact runs/smoke \
   --trusted-manifest-sha256 <manifest-sha256>
 ```
 
@@ -65,7 +66,7 @@ Signed manifests can be verified with `--manifest-signature` and
 Verify a retained source snapshot against a local source checkout:
 
 ```bash
-uv run --locked python scripts/verify_source_snapshot.py \
+uv run python scripts/verify_source_snapshot.py \
   docs/source-snapshots/alpabridge-27c96e6.json \
   /path/to/AlpaBridge
 ```
@@ -80,7 +81,7 @@ Audit canonical RoboChallenge observe-only records without interpreting their
 opaque payloads or claiming task success:
 
 ```bash
-uv run --locked python -m reva.cli --robochallenge-records robochallenge.jsonl \
+uv run reva --robochallenge-records robochallenge.jsonl \
   --robochallenge-output robochallenge-audit.json
 ```
 
@@ -95,7 +96,7 @@ records without simulating physics or scoring.
 Run the checked-in observe/acknowledge/audit transport checkpoint with:
 
 ```bash
-uv run --locked python examples/run_robochallenge_mock.py
+uv run python examples/run_robochallenge_mock.py
 ```
 
 This validates subprocess transport and payload identity only; execution and
@@ -107,7 +108,7 @@ Audit a completed frozen campaign directory without constructing or rerunning
 its model and simulator adapters:
 
 ```bash
-uv run --locked python -m reva.cli --audit-output runs/campaign
+uv run reva --audit-output runs/campaign
 ```
 
 Use `--claim-type paired_comparison` or `--claim-type real_world_transfer` to
@@ -116,7 +117,7 @@ apply the corresponding stricter claim prerequisites during the audit.
 The end-to-end frozen-campaign CI gate can be run directly with:
 
 ```bash
-uv run --locked python -m pytest -q tests/test_ci_smoke.py
+uv run --extra dev python -m pytest -q tests/test_ci_smoke.py
 ```
 
 ## Local demonstration
@@ -183,7 +184,7 @@ analyses, policy hashes, and the changed parameter are retained in
 
 ## Contributor verification
 
-Run the complete local CI-equrevaent gate, including the full suite and
+Run the complete local CI-equivalent gate, including the full suite and
 cross-version-friendly bytecode compilation, with:
 
 ```bash
@@ -198,7 +199,7 @@ contract and resume procedure, see [cluster execution](cluster-execution.md).
 Compile a declarative campaign before execution (the CLI input is JSON):
 
 ```bash
-uv run --locked python -m reva.cli --campaign-spec campaign.json --plan-output campaign-plan.json
+uv run reva --campaign-spec campaign.json --plan-output campaign-plan.json
 ```
 
 An end-to-end frozen campaign example, including nested WorldEpisode identity
@@ -206,7 +207,7 @@ binding, is provided at
 `examples/campaigns/mock-worldepisode.json`:
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --campaign-spec examples/campaigns/mock-worldepisode.json \
   --execute-mock --workers 2 --audit \
   --output runs/mock-worldepisode
@@ -226,7 +227,7 @@ reproducibility, statistical, or timing evidence has not been supplied.
 The same gate can be run against an existing campaign directory:
 
 ```bash
-uv run --locked python -m reva.cli --audit-output runs/campaign \
+uv run reva --audit-output runs/campaign \
   --acceptance-output runs/campaign/acceptance.json \
   --acceptance-evidence acceptance-evidence.json
 ```
@@ -242,7 +243,7 @@ Compiled mock campaigns can also be audited and packaged as immutable evidence
 bundles:
 
 ```bash
-uv run --locked python -m reva.cli --campaign-spec campaign.json --execute-mock \
+uv run reva --campaign-spec campaign.json --execute-mock \
   --audit --archive-output runs/campaign.zip
 ```
 
@@ -250,7 +251,7 @@ Scenario archives can be independently verified before extraction or campaign
 scheduling:
 
 ```bash
-uv run --locked python -m reva.cli --verify-scenario-archive scenario.zip \
+uv run reva --verify-scenario-archive scenario.zip \
   --trusted-scenario-archive-sha256 <archive-sha256>
 ```
 
@@ -258,21 +259,21 @@ When a campaign declares adapter IDs, execute those frozen registry entries
 directly (optional dependencies are checked before work is scheduled):
 
 ```bash
-uv run --locked python -m reva.cli --campaign-spec campaign.json --execute-registry
+uv run reva --campaign-spec campaign.json --execute-registry
 ```
 
 Frozen attempts can be distributed across local lease-owning workers while
 retaining one append-only campaign ledger:
 
 ```bash
-uv run --locked python -m reva.cli --campaign-spec campaign.json --execute-mock --workers 4
+uv run reva --campaign-spec campaign.json --execute-mock --workers 4
 ```
 
 The same command can publish the deterministic bundle to a local
 content-addressed artifact store:
 
 ```bash
-uv run --locked python -m reva.cli --campaign-spec campaign.json --execute-mock \
+uv run reva --campaign-spec campaign.json --execute-mock \
   --artifact-store runs/artifacts
 ```
 
@@ -290,7 +291,7 @@ archive structure before extraction.
 The same flow is available from the CLI:
 
 ```bash
-uv run --locked python -m reva.cli --fetch-artifact SHA256 \
+uv run reva --fetch-artifact SHA256 \
   --artifact-store runs/artifacts --extract-output runs/retrieved-campaign
 ```
 
@@ -322,7 +323,7 @@ The process-backed registry path is runnable without a model package or
 simulator installation:
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --campaign-spec examples/campaigns/external-process.json \
   --execute-registry --workers 2 --audit \
   --output runs/external-process
@@ -346,7 +347,7 @@ An archived external SmolVLA/LIBERO deployment pilot can be checked without
 loading its weights or runtime:
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --smolvla-manifest /path/to/real_smolvla/manifest.json \
   --smolvla-summary /path/to/real_smolvla/results/summary.json \
   --smolvla-output smolvla-evidence.json
@@ -377,14 +378,14 @@ analysis.
 Matched transfer records can be analyzed and serialized directly:
 
 ```bash
-uv run --locked python -m reva.cli --transfer-records transfer.jsonl \
+uv run reva --transfer-records transfer.jsonl \
   --transfer-output transfer-report.json
 ```
 
 Run the checked-in matched-backend transfer fixture with:
 
 ```bash
-uv run --locked python examples/run_mock_transfer.py --output runs/mock-transfer
+uv run python examples/run_mock_transfer.py --output runs/mock-transfer
 ```
 
 It exercises frozen-plan compatibility, paired campaign loading, and transfer
@@ -394,7 +395,7 @@ external.
 Exercise resumable frozen-plan recovery with:
 
 ```bash
-uv run --locked python examples/run_mock_recovery.py --output runs/mock-recovery
+uv run python examples/run_mock_recovery.py --output runs/mock-recovery
 ```
 
 The checkpoint runs a partial batch, resumes the same plan, and reports
@@ -403,7 +404,7 @@ committed, skipped, missing, and independently audited attempts.
 Exercise parallel lease-owning workers with:
 
 ```bash
-uv run --locked python examples/run_mock_workers.py --output runs/mock-workers --workers 3
+uv run python examples/run_mock_workers.py --output runs/mock-workers --workers 3
 ```
 
 This verifies shared lease ownership and exactly-once ledger accounting for a
@@ -414,7 +415,7 @@ Missing outcomes remain explicit and cause a non-zero validation status.
 Counterfactual branch records can be summarized similarly:
 
 ```bash
-uv run --locked python -m reva.cli --recovery-records counterfactual-results.jsonl \
+uv run reva --recovery-records counterfactual-results.jsonl \
   --recovery-output recovery-report.json
 ```
 
@@ -426,7 +427,7 @@ Counterfactual plans can be compiled directly from an independently loaded
 frozen campaign plan:
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --frozen-plan campaign-plan.json \
   --counterfactual-interventions interventions.json \
   --counterfactual-output counterfactual-plan.json
@@ -436,8 +437,8 @@ Serialized counterexample discovery and confirmation plans can be checked
 independently before use:
 
 ```bash
-uv run --locked python -m reva.cli --validate-search-plan search-plan.json
-uv run --locked python -m reva.cli --validate-confirmation-plan confirmation-plan.json
+uv run reva --validate-search-plan search-plan.json
+uv run reva --validate-confirmation-plan confirmation-plan.json
 ```
 
 Result artifacts can be audited independently against those frozen plans. The
@@ -448,17 +449,17 @@ The checked-in mock checkpoint can be run end to end with paired nominal and
 intervention branches:
 
 ```bash
-uv run --locked python examples/run_mock_robustness.py --output runs/mock-robustness
+uv run python examples/run_mock_robustness.py --output runs/mock-robustness
 ```
 
 It is evidence/protocol coverage only; the evaluator explicitly has no physics
 or official scoring authority.
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --search-results search-results.jsonl \
   --search-plan search-plan.json
-uv run --locked python -m reva.cli \
+uv run reva \
   --confirmation-results confirmation-results.jsonl \
   --confirmation-plan confirmation-plan.json
 ```
@@ -482,7 +483,7 @@ repository root:
 
 ```bash
 sha256sum examples/traces/mock-reference-policy.jsonl
-uv run --locked python -m reva.cli \
+uv run reva \
   --campaign-spec examples/campaigns/trace-policy.json \
   --plan-output /tmp/reva-trace-plan.json \
   --output /tmp/reva-trace-campaign \
@@ -499,7 +500,7 @@ For the Refinement/Refresh research campaign, ReVa can import the
 upstream frozen plan directly instead of regenerating its schedule:
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --refinement-plan /path/to/pilot_evaluation.json \
   --refinement-run-id smolvla-pilot \
   --plan-output /tmp/smolvla-pilot-reva-plan.json
@@ -522,7 +523,7 @@ The imported plan can also pass through the standard resumable executor with
 deterministic adapters for a protocol checkpoint:
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --refinement-plan /path/to/pilot_evaluation.json \
   --refinement-run-id smolvla-pilot \
   --plan-output /tmp/smolvla-pilot-reva-plan.json \
@@ -536,7 +537,7 @@ Legacy outcome preflight artifacts can also be verified without launching
 training or evaluation:
 
 ```bash
-uv run --locked python -m reva.cli --outcome-plan /path/to/smolvla-outcome-plan.json
+uv run reva --outcome-plan /path/to/smolvla-outcome-plan.json
 ```
 
 This checks the `smolvla_outcome_plan_v1` payload digest, cell identities,
@@ -550,7 +551,7 @@ from their evidence directories. Missing attempts stay missing, and malformed
 attempt summaries are reported as execution failures:
 
 ```bash
-uv run --locked python -m reva.cli \
+uv run reva \
   --compare-campaign sim=runs/sim \
   --compare-campaign real=runs/real \
   --comparison-scenario-id arrange_fruits \
@@ -580,6 +581,6 @@ An existing frozen plan can also be loaded directly for recovery or execution,
 without recompiling the source specification:
 
 ```bash
-uv run --locked python -m reva.cli --frozen-plan campaign-plan.json \
+uv run reva --frozen-plan campaign-plan.json \
   --execute-mock --output runs/recovered --audit
 ```

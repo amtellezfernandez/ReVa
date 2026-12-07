@@ -5,8 +5,7 @@
 From the ReVa repository root:
 
 ```bash
-uv sync --locked
-uv run --locked python examples/refinement_refresh/verify.py
+uv run python examples/refinement_refresh/verify.py
 ```
 
 This checks 1,120 retained episodes, including the 139/160 versus 122/160
@@ -73,14 +72,7 @@ parity.
 
 ## Reproduce the reported totals
 
-From a ReVa checkout:
-
-```bash
-uv sync --locked
-uv run --locked python examples/refinement_refresh/verify.py
-```
-
-The check reconstructs:
+The command at the top of this page reconstructs:
 
 - 1,120 canonical held-out attempts across seven settings;
 - 171,805 recorded environment actions;

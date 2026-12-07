@@ -13,28 +13,26 @@ and helps compare settings. Your simulator or benchmark defines task success.
 
 ## Try it in a minute
 
-Install with [uv](https://docs.astral.sh/uv/):
+With [uv](https://docs.astral.sh/uv/) installed, run:
 
 ```bash
-uv tool install reva
-reva smoke
-reva verify runs/smoke
+uvx reva
 ```
 
-This runs three small mock episodes. No GPU, model download or simulator
+This runs one small mock episode, without installing ReVa globally. No GPU, model download or simulator
 installation is required. Results are saved in `runs/smoke`; open
 `summary.json` there to see successes, policy calls and timing.
 The mock checks the evaluation workflow, not robot performance.
+To verify the saved files, run `uvx reva --verify-artifact runs/smoke`.
 
 ## Run your first comparison
 
-For the latest source code and examples:
+For the latest source code and examples (uv installs the dependencies automatically):
 
 ```bash
 git clone https://github.com/maatinstitute/ReVa.git
 cd ReVa
-uv sync --locked
-uv run --locked python examples/first_evaluation.py
+uv run examples/first_evaluation.py
 ```
 
 The example runs the same three mock episodes with two replanning settings:
@@ -78,7 +76,7 @@ supported controls and action validation.
 | Reproduce the paper's SmolVLA results | [Refinement vs. Replanning](examples/refinement_refresh/) |
 | Explore more studies | [Example catalogue](examples/README.md) |
 | Run on a cluster | [Cluster execution](docs/cluster-execution.md) |
-| Check available runtimes | `reva readiness` |
+| Check available runtimes | `uv run reva readiness` |
 | Find advanced commands | [Workflow reference](docs/workflows.md) |
 
 ReVa is a research-use, source-available library. Model weights, simulator
@@ -87,9 +85,7 @@ assets and physical robot safety systems are supplied separately.
 ## Contribute
 
 ```bash
-uv sync --locked --extra dev
-uv run --locked ruff check .
-uv run --locked python -m pytest
+bash scripts/verify_local_ci.sh
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [architecture guide](docs/architecture.md).

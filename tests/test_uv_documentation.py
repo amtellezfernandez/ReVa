@@ -6,10 +6,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_documented_python_commands_use_locked_uv() -> None:
+def test_documented_python_commands_use_uv() -> None:
     paths = [
         ROOT / "README.md",
         *sorted((ROOT / "docs").glob("*.md")),
+        ROOT / "examples/README.md",
         *sorted((ROOT / "examples").glob("*/README.md")),
         *sorted((ROOT / "scripts").glob("*.sh")),
     ]
@@ -21,9 +22,10 @@ def test_documented_python_commands_use_locked_uv() -> None:
                 failures.append(f"{path.relative_to(ROOT)}:{line_number}: {command}")
             if "pip install" in command or "python -m pip" in command:
                 failures.append(f"{path.relative_to(ROOT)}:{line_number}: {command}")
-            if command.startswith("uv run ") and "--locked" not in command:
+            requires_lock = path.suffix == ".sh" or path.name == "cluster-execution.md"
+            if requires_lock and command.startswith("uv run ") and "--locked" not in command:
                 failures.append(f"{path.relative_to(ROOT)}:{line_number}: {command}")
-            if command.startswith("uv sync ") and "--locked" not in command:
+            if requires_lock and command.startswith("uv sync ") and "--locked" not in command:
                 failures.append(f"{path.relative_to(ROOT)}:{line_number}: {command}")
 
-    assert not failures, "commands must use the locked uv environment:\n" + "\n".join(failures)
+    assert not failures, "commands must use uv (locked for scripts and cluster runs):\n" + "\n".join(failures)

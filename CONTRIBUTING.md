@@ -27,7 +27,8 @@ behavior, and relevant logs with credentials and private data removed.
 For PRs, describe the change, add meaningful regression coverage where needed,
 and report the local checks you ran. Keep unrelated changes separate.
 
-Use the development installation and testing commands in [README](README.md).
+Run all local contributor checks with `bash scripts/verify_local_ci.sh`.
+The script installs the locked development dependencies and runs lint, type checks and tests.
 Ordinary fixes do not require hosted CI, model downloads or simulator execution.
 Do not include private datasets, credentials, model weights or unrelated licensed
 code. Experiment execution permissions are separate from software licensing.
