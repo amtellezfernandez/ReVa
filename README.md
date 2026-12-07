@@ -1,23 +1,29 @@
 # ReVa
 
-**A Python framework for designing, running and comparing robotics experiments.**
+**Design, run and compare robotics experiments.**
 
-[PyPI](https://pypi.org/project/reva/) · [Examples](examples/) ·
+[PyPI](https://pypi.org/project/reva/) · [Tutorials](examples/) ·
 [Documentation](docs/) · [MAAT Institute](https://maatinstitute.com/)
 
-ReVa lets you evaluate robot policies under consistent experimental conditions.
-Use your existing models, simulators and benchmarks, define the variables
-you want to compare, and obtain reproducible results.
+## From research question to results
 
-- Compare models or checkpoints on the same tasks and initial conditions.
-- Study how inference settings, replanning frequency or execution strategies affect performance.
-- Evaluate success alongside latency, resource use and other recorded metrics.
-- Integrate existing benchmarks while preserving their native evaluation rules.
-- Run larger studies locally or on a cluster, and resume interrupted attempts.
+```mermaid
+flowchart LR
+    M["Models<br/>Checkpoints · Policies"] --> P["Experiment design"]
+    B["Benchmarks<br/>Tasks · Environments"] --> P
+    C["Variables<br/>Settings · Seeds"] --> P
+    P --> R["ReVa<br/>Plan · Run · Resume"]
+    R --> O["Compare<br/>Success · Latency · Resources"]
+    classDef input stroke:#008577,stroke-width:1.5px
+    classDef core fill:#dceefb,stroke:#2274a5,color:#16364d,stroke-width:2px
+    class M,B,C input
+    class P,R,O core
+```
 
-**The research question belongs to you. ReVa handles the evaluation workflow.**
+Bring your own model and benchmark. ReVa handles matched attempts,
+execution and result recording while preserving native scoring.
 
-## Get started
+## Try it
 
 With [uv](https://docs.astral.sh/uv/) installed:
 
@@ -25,10 +31,9 @@ With [uv](https://docs.astral.sh/uv/) installed:
 uvx reva
 ```
 
-This runs one mock episode and saves its results in `runs/smoke/`.
-No GPU, model weights or external simulator are needed.
+One mock episode. No GPU or model download. Results in `runs/smoke/`.
 
-To explore the current source and tutorials:
+For the latest tutorials:
 
 ```bash
 git clone https://github.com/maatinstitute/ReVa.git
@@ -36,118 +41,52 @@ cd ReVa
 uv run examples/01_first_evaluation.py
 ```
 
-The first tutorial compares two replanning settings on three matched
-initial conditions in a small reaching environment. Both settings reach
-the target; executing two actions before replanning requires five model
-calls rather than nine across the three episodes.
+## How evaluation works
 
-See [all tutorials](examples/README.md) to change the experiment,
-compare different policies and scale the study.
+```mermaid
+flowchart LR
+    B["Your benchmark<br/>Environment"] -->|"Observation"| M["Your model<br/>Predict actions"]
+    M -->|"Action chunk"| R["ReVa<br/>Execution schedule"]
+    R -->|"Execute selected actions"| B
+    B -->|"Native outcome"| E["Episode results"]
+    R -->|"Timing · Calls · Steps"| E
+    classDef native stroke:#008577,stroke-width:1.5px
+    classDef core fill:#dceefb,stroke:#2274a5,color:#16364d,stroke-width:2px
+    class B,M native
+    class R,E core
+```
 
-## How it works
+[Connect a model](docs/adapter-authoring.md) ·
+[Adapt a benchmark](docs/benchmark-adapter.md)
 
-| You provide | ReVa provides |
+## Learn by doing
+
+| Tutorial | What you learn |
 | --- | --- |
-| Model or policy | A common prediction interface and execution scheduling |
-| Simulator or benchmark | Episode execution with the native task and stopping rules |
-| Experimental variables and seeds | A validated study plan and matched attempts |
-| Native evaluation criteria | Recorded outcomes, timing, comparisons and run verification |
+| [01 · First evaluation](examples/README.md#01--run-and-change-an-evaluation) | Run and change an experiment |
+| [02 · Paired study](examples/README.md#02--freeze-and-resume-a-study) | Match initial conditions and resume |
+| [03 · Compare policies](examples/README.md#03--compare-models) | Evaluate different models |
+| [04 · Design a study](examples/README.md#04--design-a-multi-variable-experiment) | Vary models, tasks, settings and seeds |
+| [05 · Use a benchmark](examples/README.md#05--use-an-existing-benchmark) | Preserve native scoring and validate the integration |
 
-The evaluation loop obtains an observation, requests a prediction, executes
-the selected actions and repeats until the benchmark terminates the episode.
-ReVa keeps the model and simulator interfaces independent of the study design.
-
-## Design an experiment in Python
-
-For example, compare two policies under two execution settings on the same
-three seeds. The study definition is ordinary Python:
-
-```python
-from reva import PairedStudy, condition_grid
-
-study = PairedStudy(
-    name="policy-comparison",
-    task_id="reach-target",
-    conditions=condition_grid(
-        policy=["fixed-speed", "goal-aware"],
-        action_prefix=[1, 2],
-        fixed={"denoising_steps": None, "max_episode_steps": 8},
-    ),
-    seeds=(42, 43, 44),
-)
-
-plan = study.freeze()
-```
-
-This defines 12 matched attempts for one task. The complete runnable version,
-[04_design_a_study.py](examples/04_design_a_study.py), connects the model and
-simulator factories, executes this design across two tasks and reports
-the outcomes separately.
-
-```bash
-uv run examples/04_design_a_study.py
-```
-
-Change the models, tasks, settings or seeds to investigate your own question.
-
-## Bring your own model or benchmark
-
-- **Model:** wrap the native prediction function with `CallablePolicyAdapter`.
-  Your adapter handles preprocessing, action conversion and supported model controls.
-- **Simulator:** supply reset, observation, step, termination and success methods,
-  or use an available integration.
-- **Benchmark:** retain its native tasks, initial conditions and scoring rules.
-  Compare the adapted path with the original evaluator before a large study.
-
-Try a real Gymnasium control benchmark with native score verification:
+**Try a real control benchmark:**
 
 ```bash
 uv run --extra gymnasium python examples/05_use_a_benchmark.py
 ```
 
-See the [model and simulator guide](docs/adapter-authoring.md) and
-[benchmark adaptation guide](docs/benchmark-adapter.md).
+[More examples](examples/advanced/) · [Cluster execution](docs/cluster-execution.md)
+· [Getting started guide](docs/README.md)
 
-## Explore ReVa
+## Research
 
-| Tutorial | Learn |
-| --- | --- |
-| [01 — First evaluation](examples/README.md#01--run-and-change-an-evaluation) | Run an evaluation and change its settings. |
-| [02 — Paired study](examples/README.md#02--freeze-and-resume-a-study) | Plan matching attempts and resume execution. |
-| [03 — Compare policies](examples/README.md#03--compare-models) | Connect and compare native models. |
-| [04 — Design a study](examples/README.md#04--design-a-multi-variable-experiment) | Vary models, tasks, settings and seeds. |
-| [05 — Use a benchmark](examples/README.md#05--use-an-existing-benchmark) | Adapt an existing benchmark and check native outcomes. |
+[Refinement vs. Replanning: Inference Compute Allocation in Robot Policies](examples/refinement_refresh/)
+— a case study using retained SmolVLA/LIBERO outcomes.
 
-For other workflows, see [advanced examples](examples/advanced/) for
-resource checks, robustness, recovery, separate runtimes and transfer,
-or [cluster execution](docs/cluster-execution.md) for larger studies.
+## Contribute and cite
 
-## Research case studies
+[Contributing](CONTRIBUTING.md) · [Research-use license](LICENSE) ·
+[**Cite ReVa**](CITATION.cff)
 
-[**Refinement vs. Replanning: Inference Compute Allocation in Robot Policies**](examples/refinement_refresh/)
-demonstrates paired analysis of retained SmolVLA/LIBERO outcomes. The paper
-and verification code are available independently of the general tutorials.
-
-The original simulator runs were produced by the native evaluator. The
-example reproduces retained results; it does not rerun the model.
-
-## Contribute
-
-Contributions of model adapters, benchmark integrations, examples and
-evaluation tools are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-```bash
-bash scripts/verify_local_ci.sh
-```
-
-ReVa is research-use, source-available software. See [LICENSE](LICENSE)
-for the terms. Model weights, simulator assets and physical robot safety
-systems remain the responsibility of their respective projects.
-
-## Cite ReVa
-
-If you use ReVa in your research, cite the software using
-[**CITATION.cff**](CITATION.cff) or GitHub's **Cite this repository** menu.
-Cite the benchmarks, models, simulators and datasets used in your experiments
-as well. If you use the [SmolVLA case study](examples/refinement_refresh/),
-cite the companion paper using the entry provided there.
+Cite the models, benchmarks, simulators and datasets used in your study.
+If you use the SmolVLA case study, cite its companion paper as well.
