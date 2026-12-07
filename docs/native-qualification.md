@@ -47,6 +47,26 @@ It requires no numerical-library dependency. Record the original dtype,
 observation identity and compared boundary separately. Numerical agreement
 alone does not establish trace identity, action semantics or task equivalence.
 
+## Fixed-horizon chunk execution
+
+For non-diffusion chunk predictors, select `denoising_steps=None`.
+Declare the actual model output bound as `max_chunk_length` in
+`ModelCapabilityProfile`, with `supports_variable_action_horizon=False`
+for a fixed-horizon predictor. For example, a native predictor returning
+ten actions per call should declare a maximum of ten; ReVa can then
+schedule prefixes of one, two, five or ten without modifying its model.
+The runner rejects impossible prefixes and short or oversized predictions
+before dispatching actions. Variable-horizon adapters may produce shorter
+chunks, and legacy adapters without a declared bound retain their existing
+short-prefix behavior.
+
+Each executed-action event records `predicted_chunk_length` and
+`planned_prefix_length` alongside the requested `action_prefix`.
+Actual execution can be shorter because an episode ends or reaches its
+step budget; count executed-action events by inference ID. These values
+distinguish output length, planned prefix and observed execution without
+assuming that recurrent processing inside a chunk persists between observations.
+
 ## Stateful and offline evaluation
 
 For a recurrent adapter, verify whether its model advances state per native
