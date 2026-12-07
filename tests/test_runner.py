@@ -271,3 +271,31 @@ def test_recurrent_ingest_runs_between_chunk_predictions(tmp_path):
     updates = [record for record in records if record["event_type"] == "policy_state_updated"]
     assert [record["observation_sequence"] for record in updates] == [0, 1, 2, 3]
     assert all(record["state_update_host_ns"] >= 0 for record in updates)
+
+
+def test_fixed_chunk_schedule_rejects_short_prediction(tmp_path):
+    from reva.contracts import ModelCapabilityProfile
+
+    class FixedPolicy(MockPolicy):
+        __reva_capabilities__ = ModelCapabilityProfile(
+            model_id="fixed", family="vla", input_modalities=("state",),
+            output_representation="action_chunk", supports_closed_loop=True,
+            supports_action_chunks=True, supported_metrics=("success_rate",),
+            max_chunk_length=10, supports_variable_action_horizon=False,
+        )
+
+    summary = run_episodes(FixedPolicy(), MockSimulator(),
+                           RunConfig(denoising_steps=None, action_prefix=5), tmp_path / "short")
+    assert summary["campaign_status"] == "failed"
+    assert summary["episodes"][0]["status"] == "invalid_action_schedule"
+    assert summary["episodes"][0]["steps"] == 0
+
+
+def test_runner_records_actual_prediction_and_planned_prefix(tmp_path):
+    output = tmp_path / "prefix"
+    run_episodes(MockPolicy(), MockSimulator(),
+                 RunConfig(denoising_steps=None, action_prefix=1), output)
+    events = [json.loads(line) for line in (output / "episodes.jsonl").read_text().splitlines()]
+    action = next(row for row in events if row["event_type"] == "action_executed")
+    assert action["predicted_chunk_length"] == 2
+    assert action["planned_prefix_length"] == 1
