@@ -57,7 +57,9 @@ The [shared reaching model](../examples/_shared/reaching.py) contains
 | `close()` | Release simulator resources. |
 
 ReVa accepts these objects directly in `rv.run_episodes`. There is no registry
-or configuration file required for a local Python experiment.
+or configuration file required for a local Python experiment. If you already
+use a benchmark, follow the [benchmark adaptation guide](benchmark-adapter.md)
+to preserve its native scoring and termination.
 
 ## 5. Declare which settings your model supports
 

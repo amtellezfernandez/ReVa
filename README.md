@@ -82,6 +82,7 @@ supported controls and action validation.
 | Understand the evaluation loop | [Getting started](docs/README.md) |
 | Run a complete Python example | [First evaluation](examples/01_first_evaluation.py) |
 | Connect my model | [Model adapter guide](docs/adapter-authoring.md) |
+| Connect an existing benchmark | [Benchmark adapter guide](docs/benchmark-adapter.md) |
 | Compare models | [03 — Compare policies](examples/03_compare_policies.py) |
 | Design an experiment across tasks and settings | [04 — Design a study](examples/04_design_a_study.py) |
 | Explore published research | [SmolVLA case study](examples/refinement_refresh/) |

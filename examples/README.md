@@ -14,6 +14,7 @@ From a ReVa checkout, uv creates the Python environment automatically.
 | [02_paired_study.py](02_paired_study.py) | Freeze, execute and resume the same study. |
 | [03_compare_policies.py](03_compare_policies.py) | Connect native models and compare them on matched episodes. |
 | [04_design_a_study.py](04_design_a_study.py) | Evaluate multiple models and settings across tasks. |
+| [05_use_a_benchmark.py](05_use_a_benchmark.py) | Connect an existing benchmark and check native evaluation parity. |
 
 The shared model and environment are in `_shared/`. Optional integrations
 are in [advanced/](advanced/). Published research is available separately.
@@ -123,7 +124,21 @@ Add new model names and factories in [_shared/native_models.py](_shared/native_m
 Use a new `--output` when changing the study design or model implementation;
 the same output resumes the existing plan and does not rerun completed attempts.
 
-## 6. Connect your own robotics stack
+## 6. Use an existing benchmark
+
+```bash
+uv run --extra gymnasium python examples/05_use_a_benchmark.py
+```
+
+The same workflow now evaluates two policies on a real Gymnasium control
+benchmark, MountainCar-v0. The benchmark keeps its native reward, stopping
+rule and goal predicate. The example compares the adapted results with direct
+native evaluation on the same seeds.
+
+Read the [benchmark adaptation guide](../docs/benchmark-adapter.md) to apply
+the pattern to another robotics benchmark.
+
+## 7. Connect your own robotics stack
 
 Follow the [adapter guide](../docs/adapter-authoring.md) to replace the
 shared toy simulator and models with your native interfaces. The same

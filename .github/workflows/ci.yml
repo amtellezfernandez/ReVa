@@ -30,7 +30,9 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --extra dev
       - run: uv run --locked python -m pytest -q
-      - run: uv run --locked python -m compileall -q src tests examples/advanced/external_runtime
+      - run: uv run --locked python -m compileall -q src tests examples
+      - if: matrix.python-version == '3.12'
+        run: uv run --locked --extra dev --extra gymnasium python -m pytest -q tests/test_benchmark_tutorial.py tests/test_gymnasium_backend.py
 
   portable-core:
     name: Portable core on ${{ matrix.os }}
