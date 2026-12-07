@@ -131,6 +131,9 @@ For example, verify the first run with
 by the script if it created a new directory. Tutorials 01, 03 and 05 preserve
 existing runs by adding a timestamp to a reused output path.
 
+For campaign files and the difference between audit and benchmark validation,
+see [Read and verify results](../docs/results.md).
+
 These small examples teach the evaluation procedure; they do not establish
 model quality, equivalence or generalization for real robots.
 

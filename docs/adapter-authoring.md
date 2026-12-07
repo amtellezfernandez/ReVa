@@ -1,120 +1,86 @@
-# Connect your model
+# Connect a model or simulator
 
-You can use an existing Python model without writing an evaluation loop.
-ReVa calls your prediction function whenever it needs a new action chunk.
+**Start with a working comparison:**
 
-## 1. Start with a function
+```bash
+uv run examples/03_compare_policies.py
+```
+
+Two policies run on the same three initial positions. The fixed-speed
+policy succeeds in 2/3 episodes; the goal-aware policy succeeds in 3/3.
+Open [the native model adapters](../examples/_shared/native_models.py)
+to see the two pieces you replace: prediction and action validation.
+
+## Connect your policy
+
+For a complete local example, save this as `my_policy.py` in the repository
+root and run `uv run my_policy.py`:
 
 ```python
+from pathlib import Path
+
 import reva as rv
 
+from examples._shared.reaching import LineSimulator
+
+
 def predict(payload, denoising_steps, seed):
+    # Replace this with your model's native prediction.
     distance = payload["target"] - payload["position"]
     return [min(1, max(0, distance - i)) for i in range(2)]
 
-policy = rv.CallablePolicyAdapter(predict, policy_id="line-policy")
+
+policy = rv.CallablePolicyAdapter(predict, policy_id="my-policy")
+
+result = rv.run_episodes(
+    policy,
+    LineSimulator(),
+    rv.RunConfig(episodes=3, denoising_steps=None, action_prefix=2),
+    Path("runs/my-policy"),
+)
+print(f"{result['success_count']}/3 successes")
 ```
 
-This is the policy used in the runnable
-[first evaluation](../examples/01_first_evaluation.py). Its scalar actions are
-for the example line simulator only.
+Expect `3/3 successes`. Try returning `[0, 0]` and writing to a new
+output directory: the policy should now reach the step limit without
+succeeding. Read [the results guide](results.md) to check why.
 
-## 2. Compare two native models
+When replacing the policy:
 
-Run `uv run examples/03_compare_policies.py` to see the same adapter pattern
-with two native prediction classes. The complete wrappers and output checks
-are in [native_models.py](../examples/_shared/native_models.py).
+- Read native observations from `payload`. Return one sequence of actions,
+  without a batch dimension, in the simulator's expected representation.
+- Use `denoising_steps=None` for policies without that setting. For a model
+  that implements it, pass the value to the model and declare support through
+  `supports_denoising_steps=True` and, if needed, `supported_denoising_steps`.
+- Pass `resetter(seed)` if the model needs its history, action cache or random
+  generators reset before each episode.
+- Pass `action_validator(chunk)` to check the shape, units, coordinate frame
+  and action range your environment expects. The validator should raise on
+  invalid actions. See the [complete example](../examples/_shared/native_models.py).
 
-## 3. Replace the prediction with your model
+## Connect your simulator
 
-Inside the function, read the observation from `payload`, apply your model's
-usual preprocessing, generate the full chunk, and convert each action into
-the representation expected by your simulator. For example, a model may need
-camera images and robot joint positions. The payload keys depend on your
-simulator; ReVa does not prescribe them.
+Use the [benchmark guide](benchmark-adapter.md) if you already have an
+evaluator. For a custom environment, implement the same methods as
+[LineSimulator](../examples/_shared/reaching.py):
 
-Try changing the prediction function in [the shared reaching model](../examples/_shared/reaching.py) to
-`return [0, 0]` and run it again. The policy now stays in place, so
-all three episodes should fail at the step limit. Restore the original
-function before continuing the tutorial. This shows that success is
-determined by the simulator, not by the adapter.
-
-Return a sequence of actions for one observation, without a batch dimension.
-Let ReVa decide how many actions to execute before requesting the next chunk.
-
-## 4. Connect your simulator
-
-The [shared reaching model](../examples/_shared/reaching.py) contains
-`LineSimulator`, a complete simulator adapter. It implements six methods:
-
-| Method | What your simulator does |
+| Method | Responsibility |
 | --- | --- |
-| `reset(seed=...)` | Reset to the initial state and return an observation. |
+| `reset(seed=...)` | Restore the initial state and return an observation. |
 | `observe()` | Return the current observation. |
 | `step(action)` | Apply one action and return the new observation. |
-| `is_done()` | Say whether the episode has ended. |
-| `is_success()` | Return the task-specific success flag. |
+| `is_done()` | Report termination or truncation. |
+| `is_success()` | Report the native task outcome, independently of stopping. |
 | `close()` | Release simulator resources. |
 
-ReVa accepts these objects directly in `rv.run_episodes`. There is no registry
-or configuration file required for a local Python experiment. If you already
-use a benchmark, follow the [benchmark adaptation guide](benchmark-adapter.md)
-to preserve its native scoring and termination.
+See the [contracts](../src/reva/contracts.py) for return types and optional
+`ModelCapabilityProfile` metadata. The policy and simulator can be passed
+directly to `run_episodes` without a registry or configuration file.
 
-## 5. Declare which settings your model supports
+## Check before scaling up
 
-For a model without denoising, use:
-
-```python
-config = rv.RunConfig(denoising_steps=None, action_prefix=2)
-```
-
-Here ReVa executes up to two actions before replanning. The adapter rejects
-non-null denoising requests by default.
-
-If your model supports configurable denoising, pass the requested value to
-the native model inside your prediction function. Then set
-`supports_denoising_steps=True` and, if appropriate,
-`supported_denoising_steps={2, 5}` when constructing the adapter.
-Only declare values that actually change the native computation.
-
-## 6. Reset and validate
-
-For a stateful or stochastic model, provide a `resetter(seed)` function that
-resets its history, cached actions and random generators as appropriate.
-The optional hook runs at the start of each episode. Receiving a seed alone
-does not guarantee reproducibility.
-
-Provide an `action_validator(chunk)` function that raises an error if the
-returned actions have incorrect dimensions, units, coordinate frames or
-gripper conventions. It receives an `ActionChunk` with an `actions` sequence.
-ReVa cannot infer these model-specific semantics. For the line simulator,
-a suitable validator is:
-
-```python
-def validate(chunk):
-    if any(action not in (0, 1) for action in chunk.actions):
-        raise ValueError("Expected a scalar move of 0 or 1")
-
-policy = rv.CallablePolicyAdapter(
-    predict, policy_id="line-policy", action_validator=validate
-)
-```
-
-For a real model, validate the vector shape and the actual action convention
-required by its simulator.
-
-Optionally pass `capabilities=rv.ModelCapabilityProfile(...)` to record the
-model's supported controls, observation and action specifications, and
-checkpoint identity in the run metadata. See the
-[capability definition](../src/reva/contracts.py) for its fields.
-
-## 7. Check before running a study
-
-Compare your adapter's output with the native model on identical observations.
-Check that resets and executed prefixes behave as intended, and confirm that
-the simulator uses the expected action representation and task success rule.
-
-When the model requires a separate environment, use the
-[persistent external runtime](workflows.md#cross-backend-and-external-runtimes).
-See [example processes](../examples/advanced/external_runtime/) for the message format.
+Run a few matched episodes through the native and adapted paths. Compare
+initial observations, actions, resets and termination. Once they agree,
+reuse your adapters in the [multi-task study](../examples/04_design_a_study.py).
+If the model needs separate dependencies, use the
+[external runtime example](../examples/advanced/external_runtime/).

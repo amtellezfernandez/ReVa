@@ -1,39 +1,30 @@
-# Getting started with ReVa
+# ReVa documentation
 
-## What happens during an evaluation?
+Run source examples from the repository root with [uv](https://docs.astral.sh/uv/)
+installed. uv sets up the environment automatically.
 
-The simulator supplies an observation. The policy predicts an action sequence.
-ReVa executes the chosen number of actions, requests a new observation and
-calls the policy again. This repeats until the task ends or reaches its limit.
+```bash
+uv run examples/01_first_evaluation.py
+```
 
-| Term | Meaning |
+This compares two settings on the same three starting positions. Each
+setting succeeds three times; the two settings use nine and five model
+calls respectively. The toy task needs no model download or GPU.
+
+## What do you want to do?
+
+| Task | Start here |
 | --- | --- |
-| Policy | Your model that predicts actions. |
-| Simulator | Your environment that executes actions and determines success. |
-| Action chunk | The sequence predicted in one model call. |
-| Execution prefix (`action_prefix`) | How many predicted actions to execute before replanning. |
-| Episode | One attempt at a task. |
-| Campaign | A collection of episodes under specified settings. |
-| Seed | An identifier used to control randomness where supported. |
+| Change a setting and compare results | [First evaluation](../examples/README.md#01--run-and-change-an-evaluation) |
+| Use my own policy or simulator | [Connect a model](adapter-authoring.md) |
+| Bring an existing benchmark or build one | [Build or adapt a benchmark](benchmark-adapter.md) |
+| Define tasks, models and seeds for a study | [Design a study](../examples/README.md#04--design-a-multi-variable-experiment) |
+| Find and check the files from a run | [Read and verify results](results.md) |
+| Run a model in a separate environment | [External runtimes](../examples/advanced/external_runtime/) |
+| Check memory or run on a cluster | [Resource checks](resource-preflight.md) · [Cluster execution](cluster-execution.md) |
 
-## Follow these steps
+## Reference
 
-Follow the [experiment tutorial](../examples/README.md) in order:
-
-1. Run a small reaching task and compare two replanning settings.
-2. Change the settings and inspect the saved results.
-3. Freeze and run the same experiment as a paired study.
-4. Compare two native models on matched initial conditions.
-5. Design a study that varies models, settings and tasks.
-6. Connect an existing benchmark and verify native outcomes with the [benchmark guide](benchmark-adapter.md).
-7. Replace the model and simulator with your own using the [adapter guide](adapter-authoring.md).
-
-## Advanced topics
-
-- [Workflow and CLI reference](workflows.md)
-- [Architecture](architecture.md)
-- [Resource and hardware checks](resource-preflight.md)
-- [Passing images to external models](visual-vla-transport.md)
-- [Cluster execution](cluster-execution.md)
-- [Research applications](research-applications.md)
-- [Source attribution](source-attribution.md)
+- [Command reference](workflows.md) and [advanced examples](../examples/advanced/)
+- [Architecture](architecture.md) and [research applications](research-applications.md)
+- [Image transport](visual-vla-transport.md) and [source attribution](source-attribution.md)

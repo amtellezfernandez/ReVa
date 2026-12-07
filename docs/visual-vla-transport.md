@@ -73,13 +73,14 @@ scene and the existing LeRobot SmolVLA external process. It requires:
 Both callback source digests and the scene digest are retained in the normal
 run manifest. The example rejects incomplete assets and does not use a
 synthetic `success=True` fallback. On a Linux machine with the external LeRobot
-environment and ReVa both installed:
+environment and ReVa both installed, set `CHECKPOINT_SHA256` to the
+independently reviewed checkpoint digest and run:
 
 ```bash
 uv run --locked python examples/advanced/resource_preflight/run_visual_smolvla.py \
   --scene /path/to/scene.xml --camera-name front \
   --checkpoint /path/to/pinned/smolvla \
-  --checkpoint-sha256 <independently-reviewed-64-hex-digest> \
+  --checkpoint-sha256 "$CHECKPOINT_SHA256" \
   --map-input my_qualified_mapping:make_policy_batch \
   --success-fn my_qualified_scoring:is_success \
   --device cuda:0 --estimated-host-mib 4096 --estimated-gpu-mib 8192 \

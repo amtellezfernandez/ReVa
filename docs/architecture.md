@@ -58,7 +58,7 @@ result to another condition.
 `reva.scenarios` represents a portable task pack by its task revision,
 asset SHA-256 digests, initial-condition digest, and success-criterion version.
 Campaign pair identities include the pack digest when supplied, so equal task
-names do not imply equrevaent evaluation worlds.
+names do not imply equivalent evaluation worlds.
 
 `CampaignExecutor` is the execution boundary for frozen plans. It creates one
 evidence directory per attempt, commits only planned identities to the ledger,

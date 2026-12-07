@@ -53,11 +53,12 @@ ReVa does not infer task controllers or claim Genesis scoring authority.
 ## Artifact and source verification
 
 Verify an existing run artifact offline, optionally against a digest held by
-an independent reviewer or CI system:
+an independent reviewer or CI system. Set `EXPECTED_MANIFEST_SHA256` to that
+independently obtained digest, or use the [basic verification command](results.md#verify-a-run):
 
 ```bash
 uv run reva --verify-artifact runs/smoke \
-  --trusted-manifest-sha256 <manifest-sha256>
+  --trusted-manifest-sha256 "$EXPECTED_MANIFEST_SHA256"
 ```
 
 Signed manifests can be verified with `--manifest-signature` and
@@ -243,16 +244,17 @@ Compiled mock campaigns can also be audited and packaged as immutable evidence
 bundles:
 
 ```bash
-uv run reva --campaign-spec campaign.json --execute-mock \
-  --audit --archive-output runs/campaign.zip
+uv run reva --campaign-spec examples/advanced/campaigns/mock-worldepisode.json \
+  --execute-mock --audit --output runs/archive-demo \
+  --plan-output runs/archive-demo-plan.json --archive-output runs/archive-demo.zip
 ```
 
 Scenario archives can be independently verified before extraction or campaign
-scheduling:
+scheduling. Set `EXPECTED_ARCHIVE_SHA256` to the independently obtained digest:
 
 ```bash
 uv run reva --verify-scenario-archive scenario.zip \
-  --trusted-scenario-archive-sha256 <archive-sha256>
+  --trusted-scenario-archive-sha256 "$EXPECTED_ARCHIVE_SHA256"
 ```
 
 When a campaign declares adapter IDs, execute those frozen registry entries
@@ -468,31 +470,29 @@ uv run reva \
 
 Recorded policy traces can be used as a fail-closed parity reference. The
 `reva.integrations.TracePolicy` adapter binds each action to its expected
-observation digest, so altered preprocessing or state cannot silently reuse the
-recorded action sequence. `write_parity_report()` persists the policy and
+observation digest when the trace supplies one. Require observation digests
+for comparisons that check preprocessing or state parity. `write_parity_report()` persists the policy and
 observation parity decisions as versioned JSON evidence.
 
 The registry also exposes this boundary as the `trace` model adapter, allowing a
 frozen campaign to execute a digest-bound reference trace through the normal
 campaign ledger and simulator path.
 
-The repository includes a complete local reference campaign. Replace the
-placeholder digest in `examples/advanced/campaigns/trace-policy.json` with the SHA-256
-of `examples/advanced/traces/mock-reference-policy.jsonl`, then run it from the
-repository root:
+The checked-in configuration already pins the reference trace. Run it from
+the repository root. If you record a different trace, update the path and
+SHA-256 in the configuration, and use a new output directory:
 
 ```bash
-sha256sum examples/advanced/traces/mock-reference-policy.jsonl
 uv run reva \
   --campaign-spec examples/advanced/campaigns/trace-policy.json \
-  --plan-output /tmp/reva-trace-plan.json \
-  --output /tmp/reva-trace-campaign \
+  --plan-output runs/trace-plan.json \
+  --output runs/trace-campaign \
   --execute-registry --audit
 ```
 
-This is a deterministic adapter and simulator checkpoint for exercising the
-campaign/evidence path; it is not a claim about a downloaded model checkpoint
-or benchmark performance.
+Expect one completed attempt and verified evidence. The checked-in trace
+uses sequence numbers, so it tests file integrity and replay plumbing, not
+observation parity or model performance.
 
 ## Refinement and refresh study imports
 
@@ -515,7 +515,7 @@ Callers with a separately frozen runtime envelope can pass it as
 `execution_protocol={"M": ..., "S": ..., "P": ...}` to
 `compile_refinement_source_plan()`. The envelope becomes part of the plan
 digest and can then be executed through the ordinary model/simulator registries.
-The CLI equrevaent is `--refinement-execution-protocol protocol.json`; combine
+The CLI equivalent is `--refinement-execution-protocol protocol.json`; combine
 it with `--execute-registry` only when the external adapters and their runtime
 dependencies are available.
 

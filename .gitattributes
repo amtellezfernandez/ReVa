@@ -1,0 +1,2 @@
+# The replay configuration pins the exact bytes of this fixture.
+examples/advanced/traces/mock-reference-policy.jsonl text eol=lf

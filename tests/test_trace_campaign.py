@@ -64,3 +64,32 @@ def test_frozen_trace_policy_campaign_preserves_observation_binding(tmp_path):
     summary = json.loads((output / "attempts" / "attempt-000000" / "summary.json").read_text())
     assert summary["success_count"] == 1
     assert summary["campaign_status"] == "completed"
+
+
+def test_documented_trace_campaign_runs_from_checkout(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "reva.cli",
+            "--campaign-spec",
+            "examples/advanced/campaigns/trace-policy.json",
+            "--plan-output",
+            str(tmp_path / "plan.json"),
+            "--output",
+            str(tmp_path / "run"),
+            "--execute-registry",
+            "--audit",
+        ],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert "committed=1 failed=0 missing=0" in result.stdout
+    assert "evidence_verified=True" in result.stdout

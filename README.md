@@ -50,7 +50,7 @@ uv run --extra gymnasium python examples/05_use_a_benchmark.py
 ```
 
 [More examples](examples/advanced/) · [Cluster execution](docs/cluster-execution.md)
-· [Getting started guide](docs/README.md)
+· [Read results](docs/results.md) · [Getting started guide](docs/README.md)
 
 ## Research
 
