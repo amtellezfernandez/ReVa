@@ -96,3 +96,21 @@ initial observations, actions, resets and termination. Once they agree,
 reuse your adapters in the [multi-task study](../examples/04_design_a_study.py).
 If the model needs separate dependencies, use the
 [external runtime example](../examples/advanced/external_runtime/).
+
+## Task-conditioned policies
+
+Keep model-native goal values in `Observation.payload`. Declare required keys
+in `ModelCapabilityProfile(task_conditioning_keys=("instruction",))` (or use
+keys for task IDs, goal images, target states or embeddings). ReVa's policy
+session checks presence and records a SHA-256 of the exact value before
+prediction or recurrent ingest. JSON-compatible values and buffer-protocol
+arrays are supported; other native tensor objects need an explicit canonical
+representation at the observation boundary. Missing, empty or unsupported
+condition values are rejected. An empty declaration preserves legacy behavior.
+
+The trace field `task_conditioning_sha256` binds input identity without
+recording the raw condition. It proves availability at the policy boundary,
+not that a model actually used it. Validate native preprocessing and compare
+matched observations with changed conditions separately before making a
+conditioning-effect claim. No encoder, tokenization or task vocabulary is
+imposed by ReVa.

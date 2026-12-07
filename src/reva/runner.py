@@ -278,7 +278,7 @@ def _execute_episode(
 
     def ingest(observation: Observation) -> None:
         started_ns = time.monotonic_ns()
-        session.ingest(observation)
+        conditioning = session.ingest(observation)
         record(
             {
                 "schema": "reva.event.v1",
@@ -287,6 +287,7 @@ def _execute_episode(
                 "pair_id": pair_id,
                 "condition_id": condition_id,
                 "observation_sequence": observation.sequence,
+                **({"task_conditioning_sha256": conditioning} if conditioning else {}),
                 "state_update_host_ns": time.monotonic_ns() - started_ns,
             }
         )
@@ -501,6 +502,8 @@ def _execute_episode(
                     "action_index": action_index,
                     "denoising_steps": config.denoising_steps,
                     "policy_metadata": _metadata_for_evidence(action_chunk.metadata),
+                    **({"task_conditioning_sha256": prediction.task_conditioning_sha256}
+                       if prediction.task_conditioning_sha256 else {}),
                     "execution_strategy": prediction.execution_strategy,
                     "cache_hit": prediction.cache_hit,
                 }
