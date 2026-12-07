@@ -38,10 +38,11 @@ class ModelCapabilityProfile:
     checkpoint_digest: str | None = None
     preprocessing_digest: str | None = None
     postprocessing_digest: str | None = None
+    task_conditioning_keys: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible frozen capability record for evidence."""
-        return {
+        result = {
             "model_id": self.model_id,
             "family": self.family,
             "input_modalities": list(self.input_modalities),
@@ -67,6 +68,9 @@ class ModelCapabilityProfile:
             "preprocessing_digest": self.preprocessing_digest,
             "postprocessing_digest": self.postprocessing_digest,
         }
+        if self.task_conditioning_keys:
+            result["task_conditioning_keys"] = list(self.task_conditioning_keys)
+        return result
 
     def supports(self, metric: str) -> bool:
         return metric in self.supported_metrics
@@ -113,6 +117,11 @@ class ModelCapabilityProfile:
                 isinstance(value, str) and bool(value) for value in values
             ):
                 issues.append(f"{name} must be a sequence of non-empty strings")
+        keys = self.task_conditioning_keys
+        if (not isinstance(keys, (tuple, list))
+                or not all(isinstance(key, str) and key.strip() for key in keys)
+                or len(set(keys)) != len(keys)):
+            issues.append("task_conditioning_keys must be unique nonempty strings")
         if not self.input_modalities:
             issues.append("input_modalities must not be empty")
         if not self.supported_metrics:

@@ -78,3 +78,29 @@ def test_callable_policy_adapter_reset_hook_and_capabilities():
     policy.reset(seed=9)
     assert resets == [9]
     assert policy.__reva_capabilities__ is capabilities
+
+
+def test_conditioned_session_checks_input_before_native_call():
+    from reva.contracts import ModelCapabilityProfile
+    from reva.conformance.policy_session import PolicySession
+
+    seen = []
+    config = ModelCapabilityProfile(
+        model_id="conditioned", family="custom", input_modalities=("state", "goal"),
+        output_representation="action_chunk", supports_closed_loop=True,
+        supports_action_chunks=True, supported_metrics=("success",),
+        task_conditioning_keys=("goal",),
+    )
+    policy = CallablePolicyAdapter(lambda payload, control, seed: seen.append(payload) or [[0]],
+                                   policy_id="conditioned", capabilities=config)
+    session = PolicySession("test", policy)
+    session.initialize(seed=1)
+    session.start()
+    invalid = session.predict(Observation(0, 0.0, {"state": [0]}))
+    assert invalid.status == "invalid_task_conditioning" and not seen
+    first = session.predict(Observation(0, 0.0, {"state": [0], "goal": "A"}))
+    second = session.predict(Observation(0, 0.0, {"state": [0], "goal": "B"}))
+    assert first.accepted and second.accepted
+    assert first.task_conditioning_sha256 != second.task_conditioning_sha256
+    assert [payload["goal"] for payload in seen] == ["A", "B"]
+    session.stop()
