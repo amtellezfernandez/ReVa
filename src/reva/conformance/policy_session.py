@@ -87,6 +87,10 @@ class PolicySession:
         if self.max_cache_entries < 1:
             raise ValueError("max_cache_entries must be positive")
         capabilities = getattr(self.policy, "__reva_capabilities__", None)
+        self.state_update_mode = getattr(capabilities, "state_update_mode", None)
+        self._last_ingested_sequence: int | None = None
+        if self.execution_strategy == "cached" and self.state_update_mode in ("prediction", "observation"):
+            raise ValueError("persistent state is incompatible with cached execution")
         cache_safe = getattr(
             capabilities if capabilities is not None else self.policy,
             "supports_cached_predictions",
@@ -102,6 +106,7 @@ class PolicySession:
         try:
             self.policy.reset(seed=seed)
             self._prediction_cache.clear()
+            self._last_ingested_sequence = None
         except Exception as exc:  # noqa: BLE001 - preserve failure as evidence
             self._fail("policy_reset_failed", repr(exc))
             raise
@@ -136,11 +141,16 @@ class PolicySession:
             raise RuntimeError("observation ingest requires a running policy session")
         if self.execution_strategy == "cached":
             raise ValueError("stateful observation ingest is incompatible with cached execution")
+        if self.state_update_mode in ("stateless", "chunk_local", "prediction"):
+            raise ValueError("Declared state_update_mode does not support explicit observation ingest")
+        if self._last_ingested_sequence is not None and observation.sequence <= self._last_ingested_sequence:
+            raise ValueError("Observation ingest sequences must be strictly increasing")
         ingest = getattr(self.policy, "ingest", None)
         if not callable(ingest):
             raise TypeError("stateful observation updates require policy.ingest")
         try:
             ingest(observation)
+            self._last_ingested_sequence = observation.sequence
         except Exception as exc:
             self._fail("policy_ingest_failed", repr(exc))
             raise
@@ -184,6 +194,8 @@ class PolicySession:
     ) -> PredictionResult:
         if self.status != SessionStatus.RUNNING:
             return self._rejected("invalid_session_state", f"session is {self.status.value}")
+        if self.state_update_mode == "observation" and self._last_ingested_sequence != observation.sequence:
+            return self._rejected("missing_observation_ingest", "Prediction requires latest observation to be ingested")
         modality_errors = self.validate_modalities(frames, now_ns=now_ns)
         if modality_errors:
             return self._rejected("invalid_modalities", "; ".join(modality_errors), modality_errors)

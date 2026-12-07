@@ -259,6 +259,70 @@ def compare_recurrent_policy_outputs(
     return PolicyParityReport(len(schedule), compared, tuple(mismatches))
 
 
+
+def probe_recurrent_history(
+    policy: Policy,
+    reference_history: Iterable[Observation],
+    alternate_history: Iterable[Observation],
+    probe: Observation,
+    *,
+    seed: int,
+    atol: float,
+    rtol: float,
+    denoising_steps: int | None = None,
+    state_update_mode: str = "observation",
+) -> dict[str, object]:
+    """Probe history-sensitive output with fixed final observation and reset seed.
+
+    The two histories must have identical sequence schedules strictly before
+    the shared probe. Replay each history twice, interleaved, to check reset
+    reproducibility. This measures behavior for the supplied intervention,
+    not model internals or a universal claim of recurrence.
+    """
+    if state_update_mode not in ("observation", "prediction"):
+        raise ValueError("Probe requires observation or prediction state_update_mode")
+    left, right = tuple(reference_history), tuple(alternate_history)
+    sequences = tuple(frame.sequence for frame in left)
+    if (not sequences or sequences != tuple(frame.sequence for frame in right)
+            or sequences != tuple(sorted(set(sequences))) or sequences[-1] >= probe.sequence):
+        raise ValueError("Histories must share a strictly increasing pre-probe sequence schedule")
+    if not compare_observation_streams(left, right).mismatches:
+        raise ValueError("Histories must differ")
+
+    def run(history):
+        import copy
+        history, final_frame = copy.deepcopy((history, probe))
+        policy.reset(seed=seed)
+        if state_update_mode == "observation":
+            for frame in (*history, final_frame):
+                policy.ingest(frame)
+        else:
+            for frame in history:
+                policy.predict(frame, denoising_steps=denoising_steps)
+        result = policy.predict(final_frame, denoising_steps=denoising_steps)
+        if not isinstance(result, ActionChunk):
+            raise TypeError("Recurrent prediction must be an action chunk")
+        # Snapshot now: native output buffers can be reused by later predictions.
+        return copy.deepcopy(result.actions)
+
+    try:
+        a, b, a_repeat, b_repeat = run(left), run(right), run(left), run(right)
+        repeat_a = compare_numeric_arrays(a, a_repeat, atol=atol, rtol=rtol)
+        repeat_b = compare_numeric_arrays(b, b_repeat, atol=atol, rtol=rtol)
+        effect = compare_numeric_arrays(a, b, atol=atol, rtol=rtol)
+        reproducible = repeat_a.within_tolerance and repeat_b.within_tolerance
+        return {
+            "schema": "reva_recurrent_history_probe_v1",
+            "seed": seed, "history_sequences": list(sequences), "probe_sequence": probe.sequence,
+            "state_update_mode": state_update_mode,
+            "reset_reproducible": reproducible,
+            "history_effect_observed": not effect.within_tolerance if reproducible else None,
+            "reference_replay": repeat_a.to_dict(), "alternate_replay": repeat_b.to_dict(),
+            "history_comparison": effect.to_dict(),
+        }
+    finally:
+        policy.reset(seed=seed)
+
 def compare_policy_trace_files(reference_path: Path, instrumented_path: Path) -> PolicyParityReport:
     """Compare two frozen policy traces without importing either policy runtime.
 

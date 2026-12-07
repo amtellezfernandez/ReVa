@@ -69,6 +69,22 @@ assuming that recurrent processing inside a chunk persists between observations.
 
 ## Stateful and offline evaluation
 
+Declare `ModelCapabilityProfile.state_update_mode` as `stateless`,
+`chunk_local`, `prediction` (persistent state advances on prediction calls),
+or `observation` (explicit ingest advances persistent state). Omit it for
+legacy adapters with unknown semantics. Only the observation mode enables
+`ingest_every_step`; the runner rejects contradictory configurations, and
+persistent modes cannot use cached execution. The session rejects duplicate
+or out-of-order ingests and requires the latest ingested sequence for an
+observation-mode prediction.
+
+Use `reva.analysis.parity.probe_recurrent_history` for an observation-ingesting
+policy (or pass `state_update_mode="prediction"` for call-driven state): hold the final observation and reset seed constant, change only
+earlier observations, and replay both histories to detect reset carryover or
+nondeterminism. A repeatable output difference is evidence of history
+dependence for that intervention, not proof of internal architecture.
+An absent difference does not prove absence of memory.
+
 For a recurrent adapter, verify whether its model advances state per native
 observation, per policy call, or only inside a single predicted chunk.
 Use `compare_recurrent_policy_outputs` for explicitly scheduled state-update

@@ -216,3 +216,33 @@ def test_stop_drains_a_timed_out_prediction_before_policy_reuse():
     finally:
         release.set()
         session.stop()
+
+
+def test_declared_observation_mode_enforces_ingest_order():
+    from reva.contracts import ModelCapabilityProfile
+    class ObservingPolicy(StubPolicy):
+        __reva_capabilities__ = ModelCapabilityProfile(
+            model_id="observing", family="custom", input_modalities=("state",),
+            output_representation="action_chunk", supports_closed_loop=True,
+            supports_action_chunks=True, supported_metrics=("success",),
+            state_update_mode="observation",
+        )
+        def ingest(self, observation):
+            self.last = observation.sequence
+
+    policy = ObservingPolicy()
+    session = PolicySession("observing", policy)
+    session.initialize(seed=1)
+    session.start()
+    obs = Observation(0, 0.0)
+    assert session.predict(obs).status == "missing_observation_ingest"
+    session.ingest(obs)
+    assert session.predict(obs).accepted
+    try:
+        session.ingest(obs)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("duplicate ingest accepted")
+    assert session.predict(Observation(1, 0.1)).status == "missing_observation_ingest"
+    session.stop()

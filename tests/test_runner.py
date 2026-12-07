@@ -299,3 +299,19 @@ def test_runner_records_actual_prediction_and_planned_prefix(tmp_path):
     action = next(row for row in events if row["event_type"] == "action_executed")
     assert action["predicted_chunk_length"] == 2
     assert action["planned_prefix_length"] == 1
+
+
+def test_runner_rejects_explicit_recurrence_schedule_conflict(tmp_path):
+    from reva.contracts import ModelCapabilityProfile
+
+    class ChunkLocalPolicy(MockPolicy):
+        __reva_capabilities__ = ModelCapabilityProfile(
+            "chunk-local", "vla", ("state",), "action_chunk", True, True, ("success",),
+            state_update_mode="chunk_local",
+        )
+
+    summary = run_episodes(ChunkLocalPolicy(), MockSimulator(),
+                           RunConfig(denoising_steps=None, ingest_every_step=True),
+                           tmp_path / "state-conflict")
+    assert summary["episodes"][0]["status"] == "invalid_state_update_schedule"
+    assert summary["episodes"][0]["policy_calls"] == 0

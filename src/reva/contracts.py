@@ -38,10 +38,11 @@ class ModelCapabilityProfile:
     checkpoint_digest: str | None = None
     preprocessing_digest: str | None = None
     postprocessing_digest: str | None = None
+    state_update_mode: Literal["stateless", "chunk_local", "prediction", "observation"] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-compatible frozen capability record for evidence."""
-        return {
+        result = {
             "model_id": self.model_id,
             "family": self.family,
             "input_modalities": list(self.input_modalities),
@@ -67,6 +68,9 @@ class ModelCapabilityProfile:
             "preprocessing_digest": self.preprocessing_digest,
             "postprocessing_digest": self.postprocessing_digest,
         }
+        if self.state_update_mode is not None:
+            result["state_update_mode"] = self.state_update_mode
+        return result
 
     def supports(self, metric: str) -> bool:
         return metric in self.supported_metrics
@@ -113,6 +117,12 @@ class ModelCapabilityProfile:
                 isinstance(value, str) and bool(value) for value in values
             ):
                 issues.append(f"{name} must be a sequence of non-empty strings")
+        if self.state_update_mode is not None and self.state_update_mode not in (
+            "stateless", "chunk_local", "prediction", "observation"
+        ):
+            issues.append("invalid state_update_mode")
+        if self.state_update_mode in ("prediction", "observation") and self.supports_cached_predictions:
+            issues.append("persistent state is incompatible with cached predictions")
         if not self.input_modalities:
             issues.append("input_modalities must not be empty")
         if not self.supported_metrics:
