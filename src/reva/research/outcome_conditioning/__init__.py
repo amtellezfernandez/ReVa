@@ -1,0 +1,1 @@
+"""Historical outcome-conditioning format."""

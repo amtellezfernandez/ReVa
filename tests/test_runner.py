@@ -240,3 +240,34 @@ def test_invalid_simulator_observation_is_recorded_as_conformance_failure(tmp_pa
     summary = run_episodes(MockPolicy(), InvalidSimulator(), RunConfig(), tmp_path / "invalid")
     assert summary["episodes"][0]["status"] == "simulator_reset_error"
     assert "invalid_sim_time" in summary["episodes"][0]["error"]
+
+
+def test_recurrent_ingest_runs_between_chunk_predictions(tmp_path):
+    class ObservingPolicy(MockPolicy):
+        def reset(self, *, seed):
+            super().reset(seed=seed)
+            self.history = []
+            self.predictions = []
+
+        def ingest(self, observation):
+            self.history.append(observation.sequence)
+
+        def predict(self, observation, *, denoising_steps):
+            self.predictions.append((observation.sequence, tuple(self.history)))
+            return super().predict(observation, denoising_steps=denoising_steps)
+
+    policy = ObservingPolicy()
+    output = tmp_path / "recurrent"
+    result = run_episodes(
+        policy,
+        MockSimulator(),
+        RunConfig(denoising_steps=None, action_prefix=2, ingest_every_step=True),
+        output,
+    )
+    assert result["success_count"] == 1
+    assert policy.predictions == [(0, (0,)), (2, (0, 1, 2))]
+    assert policy.history == [0, 1, 2, 3]
+    records = [json.loads(line) for line in (output / "episodes.jsonl").read_text().splitlines()]
+    updates = [record for record in records if record["event_type"] == "policy_state_updated"]
+    assert [record["observation_sequence"] for record in updates] == [0, 1, 2, 3]
+    assert all(record["state_update_host_ns"] >= 0 for record in updates)

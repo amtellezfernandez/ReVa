@@ -4,8 +4,8 @@ import asyncio
 import inspect
 import time
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any, Callable, Literal
 
@@ -86,7 +86,16 @@ class PolicySession:
             raise ValueError(f"unsupported execution strategy: {self.execution_strategy}")
         if self.max_cache_entries < 1:
             raise ValueError("max_cache_entries must be positive")
+        capabilities = getattr(self.policy, "__reva_capabilities__", None)
+        cache_safe = getattr(
+            capabilities if capabilities is not None else self.policy,
+            "supports_cached_predictions",
+            False,
+        )
+        if self.execution_strategy == "cached" and cache_safe is not True:
+            raise ValueError("cached execution requires explicit cache-safe prediction support")
         self._prediction_cache: dict[str, ActionChunk] = {}
+        self._pending_prediction: Future[Any] | None = None
 
     def initialize(self, *, seed: int) -> PolicySessionEvent:
         self._transition(SessionStatus.INITIALIZED, event="initialize", code="initialized")
@@ -102,6 +111,17 @@ class PolicySession:
         return self._transition(SessionStatus.RUNNING, event="start", code="running")
 
     def stop(self) -> PolicySessionEvent:
+        # A deadline can expire while a Python thread is still mutating the policy.
+        # Drain it before another episode resets or closes the same policy.
+        pending = self._pending_prediction
+        if pending is not None:
+            try:
+                pending.result()
+            except Exception:
+                pass  # The prediction has already been reported as timed out.
+            finally:
+                self._pending_prediction = None
+        self._prediction_cache.clear()
         if self.status == SessionStatus.STOPPED:
             return self._record("stop", "already_stopped", "Session was already stopped.")
         if self.status == SessionStatus.FAILED:
@@ -109,6 +129,21 @@ class PolicySession:
                 SessionStatus.STOPPED, event="stop", code="stopped_after_failure"
             )
         return self._transition(SessionStatus.STOPPED, event="stop", code="stopped")
+
+    def ingest(self, observation: Observation) -> None:
+        """Advance declared recurrent state independently of action generation."""
+        if self.status is not SessionStatus.RUNNING:
+            raise RuntimeError("observation ingest requires a running policy session")
+        if self.execution_strategy == "cached":
+            raise ValueError("stateful observation ingest is incompatible with cached execution")
+        ingest = getattr(self.policy, "ingest", None)
+        if not callable(ingest):
+            raise TypeError("stateful observation updates require policy.ingest")
+        try:
+            ingest(observation)
+        except Exception as exc:
+            self._fail("policy_ingest_failed", repr(exc))
+            raise
 
     def validate_modalities(
         self,
@@ -155,17 +190,18 @@ class PolicySession:
         started = clock_ns()
         cache_hit = False
         try:
-            cache_key = self._cache_key(observation, denoising_steps)
-            if self.execution_strategy == "cached" and cache_key in self._prediction_cache:
+            cache_key = (
+                self._cache_key(observation, denoising_steps)
+                if self.execution_strategy == "cached"
+                else None
+            )
+            if cache_key is not None and cache_key in self._prediction_cache:
                 result = self._prediction_cache[cache_key]
                 cache_hit = True
             else:
                 result = self._invoke(observation, denoising_steps, timeout_ns)
-                if self.execution_strategy == "cached":
-                    if len(self._prediction_cache) >= self.max_cache_entries:
-                        self._prediction_cache.pop(next(iter(self._prediction_cache)))
-                    self._prediction_cache[cache_key] = result
         except (TimeoutError, FutureTimeoutError) as exc:
+            self._fail("prediction_timeout", repr(exc))
             return self._rejected("prediction_timeout", str(exc), latency_ns=clock_ns() - started)
         except Exception as exc:  # noqa: BLE001 - adapter must expose policy failure
             self._fail("prediction_failed", repr(exc))
@@ -187,6 +223,10 @@ class PolicySession:
             errors = tuple(validate_action(result.actions, self.action_spec))
             if errors:
                 return self._rejected("invalid_action", "; ".join(errors), errors, latency)
+        if cache_key is not None and not cache_hit:
+            if len(self._prediction_cache) >= self.max_cache_entries:
+                self._prediction_cache.pop(next(iter(self._prediction_cache)))
+            self._prediction_cache[cache_key] = result
         return PredictionResult(
             "accepted",
             result,
@@ -226,31 +266,46 @@ class PolicySession:
             return future.result(timeout=timeout_s)
         except TimeoutError:
             timed_out = True
+            self._pending_prediction = future
             raise
         finally:
             pool.shutdown(wait=not timed_out, cancel_futures=timed_out)
 
     @staticmethod
-    def _cache_key(observation: Observation, denoising_steps: int | None) -> str:
+    def _cache_key(observation: Observation, denoising_steps: int | None) -> str | None:
         import hashlib
         import json
 
-        payload = json.dumps(
-            {
-                "sequence": observation.sequence,
-                "sim_time_s": observation.sim_time_s,
-                "payload": observation.payload,
-                "denoising_steps": denoising_steps,
-            },
-            sort_keys=True,
-            default=str,
-            separators=(",", ":"),
-        )
+        try:
+            payload = json.dumps(
+                {
+                    "sequence": observation.sequence,
+                    "sim_time_s": observation.sim_time_s,
+                    "payload": observation.payload,
+                    "source_timestamp": (
+                        asdict(observation.source_timestamp)
+                        if observation.source_timestamp
+                        else None
+                    ),
+                    "received_monotonic_ns": observation.received_monotonic_ns,
+                    "denoising_steps": denoising_steps,
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+        except (TypeError, ValueError):
+            # A stringified array may truncate its values and collide.
+            return None
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def _transition(self, target: SessionStatus, *, event: str, code: str) -> PolicySessionEvent:
         allowed = {
-            SessionStatus.CREATED: {SessionStatus.INITIALIZED, SessionStatus.FAILED},
+            SessionStatus.CREATED: {
+                SessionStatus.INITIALIZED,
+                SessionStatus.FAILED,
+                SessionStatus.STOPPED,
+            },
             SessionStatus.INITIALIZED: {
                 SessionStatus.RUNNING,
                 SessionStatus.STOPPED,

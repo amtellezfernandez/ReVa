@@ -9,6 +9,7 @@ They are independent of each other. If you are new to ReVa, use the
 | Need | Guide |
 | --- | --- |
 | Describe and share a study in a file | [Campaigns](campaigns/) |
+| Evaluate recorded trajectories without a simulator | [Offline evaluation](offline_eval/) |
 | Run models and simulators in separate environments | [External runtimes](external_runtime/) |
 | Check memory and simulator performance | [Resource preflight](resource_preflight/) |
 | Compare recovery after a controlled disturbance | [Outcome Recovery](outcome_recovery/) |

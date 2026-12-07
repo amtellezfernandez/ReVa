@@ -130,6 +130,53 @@ def verify_runtime_receipt(receipt: dict[str, Any] | Path) -> dict[str, Any]:
     return {"valid": True, "reason": "ok", "receipt_digest_sha256": digest}
 
 
+def verify_run_inputs(
+    manifest_path: Path,
+    *,
+    task_seed: int,
+    policy_seed: int,
+    attempt_id: str,
+    model_reference: dict[str, Any] | None = None,
+    protocol_id: str = "closed-loop",
+    input_artifacts: list[dict[str, Any]] | None = None,
+    experimental_units: list[dict[str, str]] | None = None,
+) -> None:
+    """Compare recorded seeds and optional model identity with the frozen plan."""
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        config = manifest["config"]
+        if not isinstance(config, dict):
+            raise TypeError("run configuration must be a mapping")
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise RuntimeError(f"attempt {attempt_id} has no readable run configuration") from exc
+    if manifest.get("protocol_id", "closed-loop") != protocol_id:
+        raise RuntimeError(f"attempt {attempt_id} protocol does not match the frozen plan")
+    recorded_task = config.get("seed")
+    recorded_policy = config.get("policy_seed")
+    # Historical runs used the task seed for both resets.
+    if recorded_policy is None:
+        recorded_policy = recorded_task
+    if (
+        type(recorded_task) is not int
+        or type(recorded_policy) is not int
+        or (recorded_task, recorded_policy) != (task_seed, policy_seed)
+    ):
+        raise RuntimeError(f"attempt {attempt_id} recorded seeds do not match the frozen plan")
+    if model_reference is not None and (
+        config.get("model_reference") != model_reference
+        or manifest.get("model_reference") != model_reference
+    ):
+        raise RuntimeError(f"attempt {attempt_id} model reference does not match the frozen plan")
+    if experimental_units is not None and manifest.get("experimental_units") != experimental_units:
+        raise RuntimeError(f"attempt {attempt_id} experimental units do not match the frozen plan")
+    if protocol_id != "closed-loop":
+        from .protocols.inputs import parse_input_artifacts
+
+        expected = [item.to_dict() for item in parse_input_artifacts(input_artifacts or [])]
+        if manifest.get("input_artifacts") != expected:
+            raise RuntimeError(f"attempt {attempt_id} input artifacts do not match the frozen plan")
+
+
 def sign_runtime_receipt(
     receipt_path: Path,
     private_key_pem: bytes,

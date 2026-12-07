@@ -196,6 +196,16 @@ class Policy(Protocol):
     def predict(self, observation: Observation, *, denoising_steps: int | None) -> ActionChunk: ...
 
 
+class ObservationIngestingPolicy(Policy, Protocol):
+    """Optional recurrent closed-loop interface for explicit observation updates.
+
+    Reset clears history. Ingest advances it once for a fresh observation.
+    Predict must not ingest that same observation again.
+    """
+
+    def ingest(self, observation: Observation) -> None: ...
+
+
 class Simulator(Protocol):
     simulator_id: str
 

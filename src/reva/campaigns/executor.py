@@ -5,6 +5,7 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from ..analysis.resources import ResourceBudget
@@ -18,11 +19,14 @@ from ..hardware import (
     probe_hardware,
 )
 from ..measurement import ResourceSampler
+from ..protocols.evaluation import AttemptContext, EvaluationProtocol, run_native_attempt
 from ..runner import RunConfig, run_episodes
-from ..runtime_receipts import load_runtime_receipt, verify_runtime_receipt
+from ..runtime_receipts import load_runtime_receipt, verify_run_inputs, verify_runtime_receipt
 from .file_lock import exclusive_file_lock
 from .frozen_plan import FrozenCampaignPlan, PlannedAttempt, load_frozen_campaign_plan
 from .ledger import AttemptLedger
+from .spec import validate_attempt_model_reference
+from .units import validate_experimental_units
 from .worker import LeaseHeartbeat, WorkerLeaseManager
 
 if TYPE_CHECKING:
@@ -95,6 +99,8 @@ class CampaignExecutor:
         policy_kwargs_factory: PolicyKwargsFactory | None = None,
         hardware_snapshot: HardwareSnapshot | None = None,
         recover_interrupted: bool = False,
+        evaluation_protocol: EvaluationProtocol | None = None,
+        input_resolver: Callable[[PlannedAttempt], dict[str, Path]] | None = None,
     ) -> None:
         self.plan = plan
         self.output = output
@@ -104,16 +110,54 @@ class CampaignExecutor:
         self.simulator_factory = simulator_factory
         self.adapter_registry = adapter_registry
         self.simulator_kwargs_factory = simulator_kwargs_factory
-        if simulator_factory is None and adapter_registry is None:
-            raise ValueError("simulator_factory or adapter_registry is required")
-        if policy_factory is None and model_registry is None:
-            raise ValueError("policy_factory or model_registry is required")
+        self.evaluation_protocol = evaluation_protocol
+        self.input_resolver = input_resolver
+        execution = (plan.protocol or {}).get("X", {})
+        protocol_id = execution.get("protocol_id", "closed-loop")
+        if not isinstance(protocol_id, str) or not protocol_id:
+            raise ValueError("frozen execution.protocol_id must be a non-empty string")
+        self.protocol_id = protocol_id
+        if protocol_id == "closed-loop":
+            if evaluation_protocol is not None or input_resolver is not None:
+                raise ValueError("the closed-loop plan uses the existing episode runner")
+            if simulator_factory is None and adapter_registry is None:
+                raise ValueError("simulator_factory or adapter_registry is required")
+            if policy_factory is None and model_registry is None:
+                raise ValueError("policy_factory or model_registry is required")
+        elif evaluation_protocol is None or evaluation_protocol.protocol_id != protocol_id:
+            raise ValueError(f"frozen plan requires evaluation protocol {protocol_id!r}")
+        elif any(
+            value is not None
+            for value in (
+                simulator_factory,
+                adapter_registry,
+                policy_factory,
+                model_registry,
+                simulator_kwargs_factory,
+                policy_kwargs_factory,
+                resource_sampler_factory,
+            )
+        ):
+            raise ValueError("native evaluation protocols own their runtime dependencies")
+        elif _has_physical_environment(plan):
+            raise ValueError("native evaluation protocols cannot execute a physical plan")
+        if any(a.metadata.get("condition", {}).get("input_artifacts") for a in plan.attempts):
+            if evaluation_protocol is None or input_resolver is None:
+                raise ValueError(
+                    "frozen input artifacts require a native protocol and input resolver"
+                )
         self.worker_id = worker_id
         self.lease_manager = lease_manager
         self.cancelled_attempts = frozenset(cancelled_attempts)
         self.resource_sampler_factory = resource_sampler_factory
         if not isinstance(recover_interrupted, bool):
             raise ValueError("recover_interrupted must be boolean")
+        if (
+            recover_interrupted
+            and evaluation_protocol is not None
+            and (getattr(evaluation_protocol, "supports_interrupted_retry", False) is not True)
+        ):
+            raise ValueError("native protocol must declare interrupted-attempt retry support")
         if recover_interrupted and _has_physical_environment(plan):
             raise ValueError("interrupted-attempt recovery is disabled for physical environments")
         self.recover_interrupted = recover_interrupted
@@ -136,7 +180,9 @@ class CampaignExecutor:
         self.resource_plan: ResourcePlan | None = None
         if isinstance(execution, dict) and "resource_request" in execution:
             request = ResourceRequest.from_mapping(execution["resource_request"])
-            self.hardware_snapshot = hardware_snapshot if hardware_snapshot is not None else probe_hardware()
+            self.hardware_snapshot = (
+                hardware_snapshot if hardware_snapshot is not None else probe_hardware()
+            )
             self.resource_plan = plan_execution_resources(request, self.hardware_snapshot)
         planned_ids = {attempt.key.attempt_id for attempt in plan.attempts}
         unknown = self.cancelled_attempts - planned_ids
@@ -234,47 +280,7 @@ class CampaignExecutor:
                     else:
                         summary = json.loads(summary_path.read_text(encoding="utf-8"))
                 if not attempt_dir.exists():
-                    condition = attempt.metadata.get("condition", {})
-                    config = RunConfig(
-                        run_id=attempt.key.run_id,
-                        attempt_id=attempt.key.attempt_id,
-                        plan_digest_sha256=self.plan.plan_digest_sha256,
-                        worker_id=self.worker_id,
-                        task_id=attempt.key.scenario_id,
-                        environment_id=attempt.key.environment_id,
-                        planned_condition_id=attempt.key.condition_id,
-                        seed=attempt.task_seed,
-                        episodes=1,
-                        denoising_steps=condition.get("denoising_steps", 2),
-                        action_prefix=condition.get("action_prefix", 2),
-                        observation_refresh_ticks=condition.get("observation_refresh_ticks", 1),
-                        max_episode_steps=condition.get("max_episode_steps", 100),
-                        execution_strategy=condition.get(
-                            "execution_strategy", _execution_strategy(self.plan)
-                        ),
-                        max_cache_entries=condition.get(
-                            "max_cache_entries", _max_cache_entries(self.plan)
-                        ),
-                        calibration=_calibration(self.plan, attempt.key.environment_id),
-                        benchmark_validity=_benchmark_validity(self.plan),
-                        model_reference=_model_reference(self.plan),
-                        initial_condition_id=attempt.key.pair_id,
-                        resource_budget=_resource_budget(self.plan),
-                        resource_preflight=(
-                            self.resource_plan.to_dict() if self.resource_plan is not None else None
-                        ),
-                    )
-                    summary = run_episodes(
-                        self._policy_for_attempt(attempt),
-                        self._simulator_for_attempt(attempt),
-                        config,
-                        attempt_dir,
-                        resource_sampler=(
-                            self.resource_sampler_factory(attempt)
-                            if self.resource_sampler_factory is not None
-                            else None
-                        ),
-                    )
+                    summary = self._execute_attempt(attempt, attempt_dir)
                 verification = verify_artifact_manifest(attempt_dir)
                 if not verification["valid"]:
                     raise RuntimeError(
@@ -294,6 +300,14 @@ class CampaignExecutor:
                         "attempt_summary_path": str(attempt_dir / "summary.json"),
                         "evidence_verified": True,
                         "resource_budget_audit": summary.get("resource_budget_audit"),
+                        **(
+                            {
+                                "protocol_id": self.protocol_id,
+                                "task_outcome": summary["task_outcome"],
+                            }
+                            if self.evaluation_protocol is not None
+                            else {}
+                        ),
                         "recovered_interrupted_attempts": recovered_interrupted_attempts,
                     },
                 )
@@ -333,6 +347,65 @@ class CampaignExecutor:
             tuple(cancelled),
         )
 
+    def _execute_attempt(self, attempt: PlannedAttempt, attempt_dir: Path) -> dict[str, Any]:
+        if self.evaluation_protocol is not None:
+            return run_native_attempt(
+                self.evaluation_protocol,
+                attempt,
+                AttemptContext(
+                    attempt_dir,
+                    self.plan.plan_digest_sha256,
+                    self.worker_id,
+                    MappingProxyType(
+                        dict(self.input_resolver(attempt)) if self.input_resolver else {}
+                    ),
+                ),
+            )
+        condition = attempt.metadata.get("condition", {})
+        config = RunConfig(
+            run_id=attempt.key.run_id,
+            attempt_id=attempt.key.attempt_id,
+            plan_digest_sha256=self.plan.plan_digest_sha256,
+            worker_id=self.worker_id,
+            task_id=attempt.key.scenario_id,
+            environment_id=attempt.key.environment_id,
+            planned_condition_id=attempt.key.condition_id,
+            seed=attempt.task_seed,
+            policy_seed=attempt.policy_seed,
+            episodes=1,
+            denoising_steps=condition.get("denoising_steps", 2),
+            action_prefix=condition.get("action_prefix", 2),
+            observation_refresh_ticks=condition.get("observation_refresh_ticks", 1),
+            ingest_every_step=condition.get("ingest_every_step", False),
+            experimental_units=(
+                validate_experimental_units(condition["experimental_units"])
+                if "experimental_units" in condition
+                else None
+            ),
+            max_episode_steps=condition.get("max_episode_steps", 100),
+            execution_strategy=condition.get("execution_strategy", _execution_strategy(self.plan)),
+            max_cache_entries=condition.get("max_cache_entries", _max_cache_entries(self.plan)),
+            calibration=_calibration(self.plan, attempt.key.environment_id),
+            benchmark_validity=_benchmark_validity(self.plan),
+            model_reference=_model_reference(self.plan, attempt),
+            initial_condition_id=attempt.key.pair_id,
+            resource_budget=_resource_budget(self.plan),
+            resource_preflight=(
+                self.resource_plan.to_dict() if self.resource_plan is not None else None
+            ),
+        )
+        return run_episodes(
+            self._policy_for_attempt(attempt),
+            self._simulator_for_attempt(attempt),
+            config,
+            attempt_dir,
+            resource_sampler=(
+                self.resource_sampler_factory(attempt)
+                if self.resource_sampler_factory is not None
+                else None
+            ),
+        )
+
     def _verify_runtime_receipt(self, attempt: PlannedAttempt, attempt_dir: Path) -> None:
         receipt_path = attempt_dir / "runtime-receipt.json"
         verification = verify_runtime_receipt(receipt_path)
@@ -353,6 +426,16 @@ class CampaignExecutor:
                     f"attempt {attempt.key.attempt_id} runtime receipt {field} does not "
                     "match the frozen plan"
                 )
+        verify_run_inputs(
+            attempt_dir / "manifest.json",
+            task_seed=attempt.task_seed,
+            policy_seed=attempt.policy_seed,
+            attempt_id=attempt.key.attempt_id,
+            model_reference=attempt.metadata.get("condition", {}).get("model_reference"),
+            protocol_id=self.protocol_id,
+            input_artifacts=attempt.metadata.get("condition", {}).get("input_artifacts"),
+            experimental_units=attempt.metadata.get("condition", {}).get("experimental_units"),
+        )
         if receipt.get("worker_id") is not None and not isinstance(receipt.get("worker_id"), str):
             raise RuntimeError(
                 f"attempt {attempt.key.attempt_id} runtime receipt worker identity is invalid"
@@ -382,6 +465,8 @@ class CampaignExecutor:
             )
         if workers == 1:
             return self.run(selected_ids)
+        if self.evaluation_protocol is not None:
+            raise ValueError("native protocol parallelism requires independent executor instances")
         lease_root = (
             self.lease_manager.root if self.lease_manager is not None else self.output / "leases"
         )
@@ -444,9 +529,7 @@ class CampaignExecutor:
             tuple(cancelled),
         )
 
-    def _preserve_interrupted_attempt(
-        self, attempt: PlannedAttempt, attempt_dir: Path
-    ) -> Path:
+    def _preserve_interrupted_attempt(self, attempt: PlannedAttempt, attempt_dir: Path) -> Path:
         """Move partial simulator evidence aside before an explicit retry."""
         root = self.output / "interrupted-attempts" / attempt.key.attempt_id
         root.mkdir(parents=True, exist_ok=True)
@@ -809,7 +892,16 @@ def _benchmark_validity(plan: FrozenCampaignPlan) -> dict[str, Any] | None:
     return dict(value) if isinstance(value, dict) else None
 
 
-def _model_reference(plan: FrozenCampaignPlan) -> dict[str, Any] | None:
+def _model_reference(
+    plan: FrozenCampaignPlan,
+    attempt: PlannedAttempt | None = None,
+) -> dict[str, Any] | None:
+    if attempt is not None:
+        condition = attempt.metadata.get("condition", {})
+        if "model_reference" in condition:
+            return validate_attempt_model_reference(
+                condition["model_reference"], "condition.model_reference"
+            )
     protocol = plan.protocol or {}
     model = protocol.get("M", {})
     if not isinstance(model, dict) or not model:

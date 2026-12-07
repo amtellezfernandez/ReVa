@@ -123,3 +123,85 @@ Studio-style episode traces. It exposes that sequence through the same `Policy`
 contract as a live VLA. `ReplaySimulator` is deliberately a validation facade,
 not a physics engine; the next production adapter should implement the same
 contract for MuJoCo, Genesis, or RoboChallenge's approved simulator.
+
+## Closed-loop seed and session boundaries
+
+Campaign attempts pass the frozen task seed to the simulator and the frozen
+policy seed to the policy reset. Standalone runs can set `RunConfig.policy_seed`;
+when omitted, both streams use the base run seed. Both standalone seed streams
+advance with the episode index. In a campaign, repeating a task can hold its
+initial-state seed constant while varying the policy seed.
+
+Run manifests record both bases. For historical manifests without a policy
+seed, ReVa interprets the task seed as the policy seed. Resumption and audit
+reject attempts where this differs from the frozen assignment. Preserve those
+runs for diagnosis and use a new campaign directory to rerun the design.
+
+Generic caching requires an explicit `supports_cached_predictions` declaration.
+Only enable it if predictions and their side effects are safe to reuse for an
+identical observation. For in-process asynchronous predictions, a timeout
+rejects the action immediately, but session teardown waits for the worker
+before resetting or closing the policy. Python cannot forcibly cancel a
+running thread; use a process boundary for runtimes that require hard cancellation.
+
+For a model comparison, put a portable `model_reference` with a
+`sha256:<digest>` checkpoint inside each condition. The attempt manifest
+records this reference instead of the campaign-wide default. If a Python
+adapter exposes its `loaded_checkpoint_path`, ReVa compares that file's digest
+with the pin and rejects a mismatch before evaluation. The path is not copied
+into the evidence. A matching digest verifies the reported file, not how the
+adapter loaded or transformed its contents. Without a local file, the pin is
+recorded as declared provenance.
+
+## Native execution without episodes
+
+Set a versioned `execution.protocol_id` in the frozen specification and pass
+an implementation of `reva.protocols.EvaluationProtocol` to
+`CampaignExecutor(evaluation_protocol=...)`. The existing closed-loop runner
+remains the default. A native protocol validates and runs an attempt using
+its own data and model interfaces. It returns a `ProtocolResult` with a
+native output kind and metrics. It can leave task outcome unset for feature
+extraction, offline losses and inference measurements.
+
+The executor still owns leases, resumption, receipts and evidence manifests.
+Protocol callbacks may write non-reserved regular files in the attempt root;
+ReVa binds them into the artifact manifest. A completed protocol attempt
+does not by itself establish scientific validity. Its evidence records
+assigned seeds; the protocol is responsible for applying them and recording
+any native randomness policy. Use independent executor instances for
+parallel native evaluations. Interrupted native attempts are retried only
+when the protocol explicitly declares `supports_interrupted_retry`.
+
+## Independent observation updates
+
+An adapter that already separates recurrent state updates from prediction
+can implement `ObservationIngestingPolicy.ingest(observation)`. Set
+`ingest_every_step=True` in the run configuration or campaign condition to
+ingest the reset observation and each subsequent nonterminal observation
+while actions can still be dispatched. Updates run even between two actions
+from the same chunk. Predictions must not ingest that same observation
+again. This mode requires fresh observations and disallows generic caching.
+State updates are recorded separately using host time, not device-completion
+latency. Only enable the mode after checking the native policy's cadence.
+
+For native protocols, `condition.input_artifacts` records portable artifact
+IDs, types, SHA-256 digests and optional producer/dependency IDs. Workers
+provide local files with `input_resolver(attempt)`; verified paths are passed
+through `AttemptContext.inputs` and kept out of the evidence. ReVa checks the
+frozen bytes before and after the protocol runs. This checks file identity,
+not how a native runtime used the file or whether it contains valid data.
+
+Use `audit_grouped_split` with the study's independent unit (for example
+trajectory ID) to check for overlap between declared partitions. Use
+`measure_native_latency` to distinguish load, state update, forward and
+end-to-end samples with explicit warm-up and synchronization boundaries.
+It reports time per invocation; amortization per executed action requires
+separate execution evidence. Historical dataset readers retain their original
+study-specific validation under the research namespace.
+
+
+Conditions can declare an ordered `experimental_units` path using
+`{"level": "...", "id": "..."}` entries. For example, identify a teacher,
+training replicate and resulting checkpoint above the task-seed attempts.
+The plan and manifests preserve these identities; ReVa does not infer a
+statistical unit or treat all episodes as independent.

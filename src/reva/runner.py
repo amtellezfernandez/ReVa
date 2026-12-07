@@ -13,11 +13,12 @@ from typing import Any, Callable, Literal
 
 from .analysis.resources import ResourceBudget, audit_resources
 from .conformance import ActionSpec, PolicySession, validate_observation
-from .contracts import Policy, Simulator
+from .contracts import Observation, Policy, Simulator
 from .evidence import (
     NdjsonWriter,
     build_artifact_manifest,
     environment_fingerprint,
+    sha256_file,
     write_manifest_trust_anchor,
 )
 from .measurement import ResourceSampler, delta_resources, sample_resources
@@ -50,6 +51,9 @@ class RunConfig:
     model_reference: dict[str, Any] | None = None
     resource_budget: ResourceBudget | None = None
     resource_preflight: dict[str, Any] | None = None
+    policy_seed: int | None = None
+    ingest_every_step: bool = False
+    experimental_units: list[dict[str, str]] | None = None
 
     def __post_init__(self) -> None:
         for field_name in (
@@ -63,6 +67,8 @@ class RunConfig:
                 raise ValueError(f"{field_name} must be a positive integer")
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
             raise ValueError("seed must be an integer")
+        if self.policy_seed is not None and type(self.policy_seed) is not int:
+            raise ValueError("policy_seed must be an integer or null")
         if self.denoising_steps is not None and (
             isinstance(self.denoising_steps, bool)
             or not isinstance(self.denoising_steps, int)
@@ -88,6 +94,12 @@ class RunConfig:
             or self.max_cache_entries < 1
         ):
             raise ValueError("max_cache_entries must be a positive integer")
+        if type(self.ingest_every_step) is not bool:
+            raise ValueError("ingest_every_step must be boolean")
+        if self.ingest_every_step and (
+            self.execution_strategy == "cached" or self.observation_refresh_ticks != 1
+        ):
+            raise ValueError("ingest_every_step requires uncached execution and fresh observations")
         if self.calibration is not None and not isinstance(self.calibration, dict):
             raise ValueError("calibration must be a mapping")
         if self.benchmark_validity is not None and not isinstance(self.benchmark_validity, dict):
@@ -133,12 +145,15 @@ def run_episodes(
 ) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     started_monotonic_ns = time.monotonic_ns()
-    manifest = _manifest(policy, simulator, config)
-    (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     episode_results: list[EpisodeResult] = []
-    trace_writer = NdjsonWriter(output / "episodes.jsonl")
     campaign_status = "completed"
+    trace_writer: NdjsonWriter | None = None
     try:
+        manifest = _manifest(policy, simulator, config)
+        (output / "manifest.json").write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+        )
+        trace_writer = NdjsonWriter(output / "episodes.jsonl")
         for index in range(config.episodes):
             result, _events = _run_episode(
                 policy,
@@ -153,11 +168,14 @@ def run_episodes(
             if result.status not in {"success", "failure"}:
                 campaign_status = "failed"
     except Exception as exc:
+        if trace_writer is None:
+            raise
         campaign_status = "failed"
         episode_results.append(_campaign_failure(len(episode_results), exc))
     finally:
         try:
-            trace_writer.close()
+            if trace_writer is not None:
+                trace_writer.close()
         except Exception as exc:
             campaign_status = "failed_cleanup"
             episode_results.append(
@@ -221,10 +239,6 @@ def _run_episode(
 ) -> tuple[EpisodeResult, list[dict[str, Any]]]:
     episode_scope = config.attempt_id or config.run_id or "standalone"
     episode_id = f"{episode_scope}-episode-{index:04d}"
-    seed = config.seed + index
-    pair_id = _pair_id(config, seed)
-    condition_id = _condition_id(config)
-    events: list[dict[str, Any]] = []
     session = PolicySession(
         f"{episode_id}-policy-session",
         policy,
@@ -232,12 +246,50 @@ def _run_episode(
         execution_strategy=config.execution_strategy,
         max_cache_entries=config.max_cache_entries,
     )
+    try:
+        return _execute_episode(
+            session, simulator, config, index, episode_id, emit, retain_events, resource_sampler
+        )
+    finally:
+        session.stop()
+
+
+def _execute_episode(
+    session: PolicySession,
+    simulator: Simulator,
+    config: RunConfig,
+    index: int,
+    episode_id: str,
+    emit: Callable[[dict[str, Any]], None] | None,
+    retain_events: bool,
+    resource_sampler: ResourceSampler | None,
+) -> tuple[EpisodeResult, list[dict[str, Any]]]:
+    task_seed = config.seed + index
+    policy_seed = (config.seed if config.policy_seed is None else config.policy_seed) + index
+    pair_id = _pair_id(config, task_seed)
+    condition_id = _condition_id(config)
+    events: list[dict[str, Any]] = []
 
     def record(event: dict[str, Any]) -> None:
         if retain_events:
             events.append(event)
         if emit is not None:
             emit(event)
+
+    def ingest(observation: Observation) -> None:
+        started_ns = time.monotonic_ns()
+        session.ingest(observation)
+        record(
+            {
+                "schema": "reva.event.v1",
+                "event_type": "policy_state_updated",
+                "episode_id": episode_id,
+                "pair_id": pair_id,
+                "condition_id": condition_id,
+                "observation_sequence": observation.sequence,
+                "state_update_host_ns": time.monotonic_ns() - started_ns,
+            }
+        )
 
     ages: list[float] = []
     latencies: list[float] = []
@@ -247,7 +299,7 @@ def _run_episode(
     start = time.perf_counter_ns()
     resource_before = sample_resources(resource_sampler)
     try:
-        session.initialize(seed=seed)
+        session.initialize(seed=policy_seed)
         session.start()
     except Exception as exc:
         return _failed_episode(
@@ -266,7 +318,7 @@ def _run_episode(
             error=exc,
         )
     try:
-        observation = simulator.reset(seed=seed)
+        observation = simulator.reset(seed=task_seed)
         observation_issues = validate_observation(observation)
         if observation_issues:
             raise ValueError(
@@ -288,11 +340,33 @@ def _run_episode(
             status="simulator_reset_error",
             error=exc,
         )
+    pending_ingest = config.ingest_every_step
     termination_reason = "max_episode_steps"
     while not simulator.is_done() and steps < config.max_episode_steps:
         source_observation = observation
         inference_id = f"{episode_id}-inference-{policy_calls:04d}"
         inference_started_ns = time.monotonic_ns()
+        if pending_ingest:
+            try:
+                ingest(source_observation)
+            except Exception as exc:
+                return _failed_episode(
+                    episode_id,
+                    start,
+                    steps,
+                    policy_calls,
+                    observation_count,
+                    ages,
+                    latencies,
+                    config,
+                    events,
+                    pair_id=pair_id,
+                    condition_id=condition_id,
+                    status="policy_ingest_error",
+                    error=exc,
+                )
+            pending_ingest = False
+            inference_started_ns = time.monotonic_ns()
         try:
             prediction = session.predict(
                 source_observation,
@@ -441,11 +515,29 @@ def _run_episode(
             if simulator.is_done():
                 termination_reason = "environment_done"
                 break
+            if config.ingest_every_step and steps < config.max_episode_steps:
+                try:
+                    ingest(next_observation)
+                except Exception as exc:
+                    return _failed_episode(
+                        episode_id,
+                        start,
+                        steps,
+                        policy_calls,
+                        observation_count,
+                        ages,
+                        latencies,
+                        config,
+                        events,
+                        pair_id=pair_id,
+                        condition_id=condition_id,
+                        status="policy_ingest_error",
+                        error=exc,
+                    )
     if simulator.is_success():
         termination_reason = "success"
     elif simulator.is_done() and termination_reason != "success":
         termination_reason = "failure"
-    session.stop()
     resource_after = sample_resources(resource_sampler)
     resource_metrics = delta_resources(resource_before, resource_after)
     record(
@@ -582,8 +674,24 @@ def _manifest(policy: Policy, simulator: Simulator, config: RunConfig) -> dict[s
         manifest["benchmark_validity"] = BenchmarkValidityRecord.from_mapping(
             config.benchmark_validity
         ).to_dict()
+    if config.experimental_units is not None:
+        manifest["experimental_units"] = config.experimental_units
     if config.model_reference is not None:
         manifest["model_reference"] = dict(config.model_reference)
+        checkpoint = config.model_reference.get("checkpoint")
+        checkpoint_path = getattr(policy, "loaded_checkpoint_path", None)
+        if isinstance(checkpoint, str) and checkpoint.startswith("sha256:"):
+            manifest["checkpoint_evidence"] = {"status": "declared"}
+            if checkpoint_path is not None:
+                observed = "sha256:" + sha256_file(Path(checkpoint_path))
+                if observed != checkpoint:
+                    raise ValueError(
+                        "adapter-reported checkpoint file does not match frozen digest"
+                    )
+                manifest["checkpoint_evidence"] = {
+                    "status": "file_digest_matched",
+                    "sha256": observed.removeprefix("sha256:"),
+                }
     return manifest
 
 
@@ -705,6 +813,8 @@ def _condition_id(config: RunConfig) -> str:
         "max_cache_entries": config.max_cache_entries,
         "calibration": config.calibration,
     }
+    if config.ingest_every_step:
+        payload["ingest_every_step"] = True
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
 
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from ..contracts import ActionChunk, Observation, Policy
+from ..contracts import ActionChunk, Observation, ObservationIngestingPolicy, Policy
 from ..integrations.policy_trace import TracePolicy
 
 
@@ -115,6 +115,44 @@ def compare_policy_outputs(
                 }
             )
     return PolicyParityReport(checked, identical, tuple(mismatches))
+
+
+def compare_recurrent_policy_outputs(
+    reference: ObservationIngestingPolicy,
+    instrumented: ObservationIngestingPolicy,
+    observations: Iterable[Observation],
+    *,
+    prediction_sequences: Iterable[int],
+    seed: int,
+    denoising_steps: int | None = None,
+) -> PolicyParityReport:
+    """Compare native action outputs after the same ordered observation ingests."""
+    frames = tuple(observations)
+    sequences = tuple(frame.sequence for frame in frames)
+    schedule = tuple(prediction_sequences)
+    if not schedule or schedule != tuple(sorted(set(schedule))):
+        raise ValueError("prediction sequences must be nonempty and strictly increasing")
+    if sequences != tuple(sorted(set(sequences))) or not set(schedule).issubset(sequences):
+        raise ValueError("observations must be ordered, unique and cover every prediction")
+    planned = set(schedule)
+    reference.reset(seed=seed)
+    instrumented.reset(seed=seed)
+    mismatches: list[dict[str, object]] = []
+    compared = 0
+    for frame in frames:
+        reference.ingest(frame)
+        instrumented.ingest(frame)
+        if frame.sequence not in planned:
+            continue
+        left = reference.predict(frame, denoising_steps=denoising_steps)
+        right = instrumented.predict(frame, denoising_steps=denoising_steps)
+        if not isinstance(left, ActionChunk) or not isinstance(right, ActionChunk):
+            raise TypeError("recurrent policy predictions must be action chunks")
+        if _digest(left) != _digest(right):
+            mismatches.append({"sequence": frame.sequence, "kind": "action_chunk_mismatch"})
+        else:
+            compared += 1
+    return PolicyParityReport(len(schedule), compared, tuple(mismatches))
 
 
 def compare_policy_trace_files(reference_path: Path, instrumented_path: Path) -> PolicyParityReport:

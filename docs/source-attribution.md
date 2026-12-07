@@ -276,8 +276,8 @@ the canonical semantic validator.
   `4199155ff47a1a2854a366e1b577ed870709190b8447595595f569fe8c3e6716`.
   The port preserves fail-closed development-only/science-ineligible flags,
   zero/one-update checks, digest identities, and atomic receipt publication.
-- RoboPAD hashed dataset-manifest resolution: `reva.analysis.
-  dataset_manifest` is a direct port of `experiments/outcome_dataset.py` at
+- RoboPAD hashed dataset-manifest resolution: `reva.research.outcome_conditioning.dataset_manifest`
+  (also available at its historical `reva.analysis.dataset_manifest` import) is a direct port of `experiments/outcome_dataset.py` at
   upstream commit `4ecd468cc67cc40681ca2af9097b7ade5825fadd`; source digest
   `05bc2d9e274050c2fe137573ec04a4c0acbeebd1a31e9978e15d3791d0cebad9` and
   source-test digest

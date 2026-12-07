@@ -19,6 +19,7 @@ calls respectively. The toy task needs no model download or GPU.
 | Use my own policy or simulator | [Connect a model](adapter-authoring.md) |
 | Bring an existing benchmark or build one | [Build or adapt a benchmark](benchmark-adapter.md) |
 | Define tasks, models and seeds for a study | [Design a study](../examples/README.md#04--design-a-multi-variable-experiment) |
+| Validate native execution before a study | [Native qualification](native-qualification.md) |
 | Find and check the files from a run | [Read and verify results](results.md) |
 | Run a model in a separate environment | [External runtimes](../examples/advanced/external_runtime/) |
 | Check memory or run on a cluster | [Resource checks](resource-preflight.md) · [Cluster execution](cluster-execution.md) |

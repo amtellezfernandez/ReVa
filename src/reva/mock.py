@@ -7,6 +7,7 @@ from .contracts import ActionChunk, Observation, Timestamp
 
 class MockPolicy:
     policy_id = "mock_policy"
+    supports_cached_predictions = True
 
     def reset(self, *, seed: int) -> None:
         self.seed = seed

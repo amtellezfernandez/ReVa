@@ -88,6 +88,8 @@ class BenchmarkValidityAudit:
     def to_dict(self) -> dict[str, Any]:
         return {
             "valid": self.valid,
+            "assessment_scope": "declared_record_consistency",
+            "scientific_validity": "unverified",
             "issues": list(self.issues),
             "excluded_attempt_ids": list(self.excluded_attempt_ids),
         }

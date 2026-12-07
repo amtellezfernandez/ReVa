@@ -83,6 +83,7 @@ def test_policy_session_rejects_bad_action_shape() -> None:
 
 def test_policy_session_cached_strategy_reuses_identical_prediction() -> None:
     class CountingPolicy(StubPolicy):
+        supports_cached_predictions = True
         calls = 0
 
         def predict(self, observation, *, denoising_steps):
@@ -168,3 +169,45 @@ def test_policy_session_async_deadline_does_not_wait_for_worker() -> None:
     elapsed = time.monotonic() - started
     assert result.status == "prediction_timeout"
     assert elapsed < 0.1
+
+
+def test_cached_execution_rejects_undeclared_policy():
+    import pytest
+
+    with pytest.raises(ValueError, match="cache-safe"):
+        PolicySession("undeclared", StubPolicy(), execution_strategy="cached")
+
+
+def test_stop_drains_a_timed_out_prediction_before_policy_reuse():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    started, release, finished = Event(), Event(), Event()
+
+    class StatefulPolicy(StubPolicy):
+        def predict_async(self, observation, *, denoising_steps):
+            started.set()
+            assert release.wait(5)
+            finished.set()
+            return ActionChunk((0.1, 0.2))
+
+    session = PolicySession("async-drain", StatefulPolicy(), execution_strategy="async")
+    session.initialize(seed=1)
+    session.start()
+    try:
+        assert session.predict(Observation(0, 0.0), timeout_ns=10_000_000).status == (
+            "prediction_timeout"
+        )
+        assert started.wait(1)
+        assert session.predict(Observation(1, 0.1)).status == "invalid_session_state"
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            stopped = pool.submit(session.stop)
+            try:
+                assert not stopped.done()
+            finally:
+                release.set()
+            assert stopped.result(timeout=2).status == SessionStatus.STOPPED
+            assert finished.is_set()
+    finally:
+        release.set()
+        session.stop()

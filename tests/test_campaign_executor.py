@@ -79,9 +79,7 @@ def test_campaign_audit_rejects_cross_worker_software_drift(tmp_path):
         seeds=[1, 2],
     ).freeze()
     output = tmp_path / "campaign"
-    executor = CampaignExecutor(
-        plan, output, lambda _: MockPolicy(), lambda _: MockSimulator()
-    )
+    executor = CampaignExecutor(plan, output, lambda _: MockPolicy(), lambda _: MockSimulator())
     executor.run()
 
     attempt_dir = output / "attempts" / "attempt-000001"
@@ -331,12 +329,7 @@ def test_simulator_cluster_can_preserve_and_recover_an_interrupted_attempt(tmp_p
     result = executor.run()
 
     assert result.committed_attempt_ids == ("attempt-000000",)
-    preserved = (
-        output
-        / "interrupted-attempts"
-        / "attempt-000000"
-        / "partial-000001"
-    )
+    preserved = output / "interrupted-attempts" / "attempt-000000" / "partial-000001"
     assert (preserved / "partial-trace.jsonl").is_file()
     receipt = json.loads((preserved / "preservation-receipt.json").read_text())
     assert receipt["attempt_id"] == "attempt-000000"
@@ -707,9 +700,7 @@ def test_imported_source_plan_binds_checkpoint_to_attempt_manifest():
     )
     reference = _model_reference(plan)
     assert reference["source"] == "refinement-refresh-robot-policies"
-    assert reference["checkpoint"]["revision"] == (
-        "6721902bc4d61e50a3bfdb11dfb4cb626f05d102"
-    )
+    assert reference["checkpoint"]["revision"] == ("6721902bc4d61e50a3bfdb11dfb4cb626f05d102")
     assert reference["native_config"]["condition_id"] == "h1_d10"
 
 
@@ -725,11 +716,7 @@ def test_imported_source_plan_can_use_registry_execution_envelope(tmp_path):
         run_id="registry-source-plan",
         execution_protocol={
             "M": {"adapter": "mock"},
-            "S": {
-                "environments": [
-                    {"id": "default", "kind": "simulator", "adapter": "mock"}
-                ]
-            },
+            "S": {"environments": [{"id": "default", "kind": "simulator", "adapter": "mock"}]},
         },
     )
     executor = CampaignExecutor(
@@ -1383,3 +1370,123 @@ def test_campaign_archive_verifier_rejects_missing_evidence_flag(tmp_path):
     result = verify_campaign_archive(build_campaign_archive(output))
     assert result["valid"] is False
     assert any(issue["reason"] == "ledger_evidence_flag_invalid" for issue in result["issues"])
+
+
+def test_campaign_applies_distinct_policy_seeds_to_repetitions(tmp_path):
+    task_resets = []
+    policy_resets = []
+
+    class RecordingSimulator(MockSimulator):
+        def reset(self, *, seed):
+            task_resets.append(seed)
+            return super().reset(seed=seed)
+
+    class RecordingPolicy(MockPolicy):
+        def reset(self, *, seed):
+            policy_resets.append(seed)
+            super().reset(seed=seed)
+
+    plan = CampaignPlanner(
+        run_id="seed-test",
+        scenario_id="task",
+        conditions=[{"id": "baseline"}],
+        seeds=[42],
+        repetitions=3,
+    ).freeze()
+    executor = CampaignExecutor(
+        plan, tmp_path, lambda _: RecordingPolicy(), lambda _: RecordingSimulator()
+    )
+    result = executor.run()
+    assert result.committed_attempt_ids == tuple(a.key.attempt_id for a in plan.attempts)
+    assert task_resets == [42, 42, 42]
+    assert policy_resets == [42, 43, 44]
+    for attempt in plan.attempts:
+        path = tmp_path / "attempts" / attempt.key.attempt_id / "manifest.json"
+        config = json.loads(path.read_text())["config"]
+        assert (config["seed"], config["policy_seed"]) == (attempt.task_seed, attempt.policy_seed)
+    assert executor.run().skipped_attempt_ids == result.committed_attempt_ids
+    assert executor.audit().evidence_verified
+
+
+def test_resume_rejects_legacy_repetition_with_wrong_policy_seed(tmp_path):
+    from reva.analysis.campaign_audit import audit_campaign_directory
+
+    plan = CampaignPlanner(
+        run_id="legacy-seeds",
+        scenario_id="task",
+        conditions=[{"id": "baseline"}],
+        seeds=[42],
+        repetitions=2,
+    ).freeze()
+    executor = CampaignExecutor(plan, tmp_path, lambda _: MockPolicy(), lambda _: MockSimulator())
+    executor.run()
+    attempt = plan.attempts[1]
+    result = tmp_path / "attempts" / attempt.key.attempt_id
+    manifest_path = result / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["config"].pop("policy_seed")
+    manifest_path.write_text(json.dumps(manifest))
+    artifact_path = result / "artifact-manifest.json"
+    artifact_path.write_text(json.dumps(build_artifact_manifest(result, status="completed")))
+    write_manifest_trust_anchor(
+        artifact_path, result.parent / f"{result.name}.artifact-manifest.sha256"
+    )
+
+    assert not executor.audit().evidence_verified
+    assert not audit_campaign_directory(tmp_path).evidence_verified
+    with pytest.raises(RuntimeError, match="recorded seeds do not match"):
+        executor.run()
+
+
+def test_attempt_checkpoint_file_is_checked_against_its_condition(tmp_path):
+    import hashlib
+
+    files = [tmp_path / "weights-a", tmp_path / "weights-b"]
+    for index, file in enumerate(files):
+        file.write_bytes(f"checkpoint {index}".encode())
+    refs = [
+        {"checkpoint": "sha256:" + hashlib.sha256(file.read_bytes()).hexdigest()} for file in files
+    ]
+
+    class FilePolicy(MockPolicy):
+        def __init__(self, path):
+            self.loaded_checkpoint_path = path
+
+    plan = CampaignPlanner(
+        run_id="per-checkpoint",
+        scenario_id="task",
+        conditions=[
+            {"id": "a", "model_reference": refs[0], "file_index": 0},
+            {"id": "b", "model_reference": refs[1], "file_index": 1},
+        ],
+        seeds=[42],
+    ).freeze()
+
+    output = tmp_path / "matched"
+    executor = CampaignExecutor(
+        plan,
+        output,
+        lambda attempt: FilePolicy(files[attempt.metadata["condition"]["file_index"]]),
+        lambda _: MockSimulator(),
+    )
+    assert len(executor.run().committed_attempt_ids) == 2
+    for attempt in plan.attempts:
+        manifest = json.loads(
+            (output / "attempts" / attempt.key.attempt_id / "manifest.json").read_text()
+        )
+        expected = attempt.metadata["condition"]["model_reference"]
+        assert manifest["model_reference"] == expected
+        assert manifest["checkpoint_evidence"] == {
+            "status": "file_digest_matched",
+            "sha256": expected["checkpoint"][7:],
+        }
+        assert "loaded_checkpoint_path" not in manifest
+    assert executor.audit().evidence_verified
+
+    wrong = CampaignExecutor(
+        plan, tmp_path / "wrong", lambda _: FilePolicy(files[0]), lambda _: MockSimulator()
+    )
+    assert len(wrong.run().failed_attempt_ids) == 1
+    assert any(
+        "does not match frozen digest" in row.get("error", "") for row in wrong.ledger.records
+    )

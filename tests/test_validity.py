@@ -24,6 +24,7 @@ def test_benchmark_validity_audit_accepts_explicit_clean_record():
     audit = audit_benchmark_validity(_record(), {"attempt-000000", "attempt-000001"})
     assert audit.valid is True
     assert audit.to_dict()["excluded_attempt_ids"] == ["attempt-000001"]
+    assert audit.to_dict()["scientific_validity"] == "unverified"
 
 
 def test_benchmark_validity_audit_rejects_unassessed_or_unknown_records():

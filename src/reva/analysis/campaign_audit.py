@@ -131,7 +131,9 @@ def audit_campaign(
         outcome_ids = {record.attempt_id for record in outcome_list or ()}
         provenance_matches_plan = outcome_ids == planned_ids
     task_outcomes_resolved = bool(rows) and all(
-        row.get("status") in {"completed", "failed"} for row in rows
+        row.get("status") in {"completed", "failed"}
+        and ("task_outcome" not in row or type(row["task_outcome"]) is bool)
+        for row in rows
     )
     claim_evidence.update(
         {
@@ -206,7 +208,7 @@ def audit_campaign_directory(
     from ..campaigns.frozen_plan import load_frozen_campaign_plan
     from ..campaigns.ledger import AttemptLedger
     from ..evidence import verify_artifact_manifest
-    from ..runtime_receipts import load_runtime_receipt, verify_runtime_receipt
+    from ..runtime_receipts import load_runtime_receipt, verify_run_inputs, verify_runtime_receipt
     from .outcomes import OutcomeLedger
 
     plan = load_frozen_campaign_plan(root / "campaign-plan.json")
@@ -238,6 +240,19 @@ def audit_campaign_directory(
             evidence_issues.append(
                 f"{attempt_id}: artifact manifest status does not match ledger status"
             )
+        try:
+            verify_run_inputs(
+                attempt_dir / "manifest.json",
+                task_seed=attempt.task_seed,
+                policy_seed=attempt.policy_seed,
+                attempt_id=attempt_id,
+                model_reference=attempt.metadata.get("condition", {}).get("model_reference"),
+                protocol_id=(plan.protocol or {}).get("X", {}).get("protocol_id", "closed-loop"),
+                input_artifacts=attempt.metadata.get("condition", {}).get("input_artifacts"),
+                experimental_units=attempt.metadata.get("condition", {}).get("experimental_units"),
+            )
+        except RuntimeError as exc:
+            evidence_issues.append(str(exc))
         receipt_path = attempt_dir / "runtime-receipt.json"
         receipt_check = verify_runtime_receipt(receipt_path)
         if not receipt_check["valid"]:

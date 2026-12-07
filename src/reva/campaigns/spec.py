@@ -9,7 +9,9 @@ from ..calibration import CalibrationRecord
 from ..contracts import ModelCapabilityProfile
 from ..hardware import ResourceRequest
 from ..validity import BenchmarkValidityRecord
+from ..protocols.inputs import parse_input_artifacts
 from .frozen_plan import CampaignPlanner, FrozenCampaignPlan
+from .units import validate_experimental_units
 
 
 def compile_campaign_spec(spec: dict[str, Any]) -> FrozenCampaignPlan:
@@ -96,6 +98,8 @@ def _validate_condition_controls(conditions: list[dict[str, Any]]) -> None:
                 isinstance(value, bool) or not isinstance(value, int) or value < 1
             ):
                 raise ValueError(f"{label}.{field} must be a positive integer")
+        if "ingest_every_step" in condition and type(condition["ingest_every_step"]) is not bool:
+            raise ValueError(f"{label}.ingest_every_step must be boolean")
         strategy = condition.get("execution_strategy")
         if strategy is not None and (
             not isinstance(strategy, str)
@@ -109,12 +113,33 @@ def _validate_condition_controls(conditions: list[dict[str, Any]]) -> None:
             or max_cache_entries < 1
         ):
             raise ValueError(f"{label}.max_cache_entries must be a positive integer")
+        if "experimental_units" in condition:
+            validate_experimental_units(condition["experimental_units"])
+        if "input_artifacts" in condition:
+            parse_input_artifacts(condition["input_artifacts"])
+        if "model_reference" in condition:
+            validate_attempt_model_reference(
+                condition["model_reference"], f"{label}.model_reference"
+            )
         model_controls = condition.get("model_controls")
         if model_controls is not None:
             if not isinstance(model_controls, dict) or not model_controls:
                 raise ValueError(f"{label}.model_controls must be a non-empty mapping")
             if any(not isinstance(name, str) or not name for name in model_controls):
                 raise ValueError(f"{label}.model_controls keys must be non-empty strings")
+
+
+def validate_attempt_model_reference(value: Any, label: str) -> dict[str, Any]:
+    """Accept only portable identities in the frozen per-condition reference."""
+    reference = _mapping(value, label)
+    fields = {"adapter", "architecture", "checkpoint", "robot_profile"}
+    if set(reference) - fields:
+        raise ValueError(f"{label} contains unknown fields")
+    if any(not isinstance(item, str) or not item for item in reference.values()):
+        raise ValueError(f"{label} values must be non-empty strings")
+    if re.fullmatch(r"sha256:[0-9a-f]{64}", reference.get("checkpoint", "")) is None:
+        raise ValueError(f"{label}.checkpoint must be sha256:<lowercase digest>")
+    return dict(reference)
 
 
 def _validate_protocol_sections(spec: dict[str, Any]) -> None:
@@ -145,6 +170,15 @@ def _validate_protocol_sections(spec: dict[str, Any]) -> None:
     execution = spec.get("execution", {})
     if not isinstance(execution, dict):
         raise ValueError("execution must be a mapping")
+    protocol_id = execution.get("protocol_id", "closed-loop")
+    if not isinstance(protocol_id, str) or not protocol_id:
+        raise ValueError("execution.protocol_id must be a non-empty string")
+    if protocol_id == "closed-loop" and any(
+        condition.get("input_artifacts") for condition in evaluation.get("conditions", [])
+    ):
+        raise ValueError(
+            "condition.input_artifacts requires an explicit native evaluation protocol"
+        )
     if "resource_request" in execution:
         ResourceRequest.from_mapping(execution["resource_request"])
     clock_domains = execution.get("clock_domains")
@@ -378,6 +412,7 @@ def _protocol_record(spec: dict[str, Any]) -> dict[str, Any]:
                         "denoising_steps",
                         "action_prefix",
                         "observation_refresh_ticks",
+                        "ingest_every_step",
                         "max_episode_steps",
                         "execution_strategy",
                         "max_cache_entries",
