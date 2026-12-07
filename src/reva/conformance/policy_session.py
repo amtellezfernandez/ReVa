@@ -89,6 +89,7 @@ class PolicySession:
         capabilities = getattr(self.policy, "__reva_capabilities__", None)
         self.state_update_mode = getattr(capabilities, "state_update_mode", None)
         self._last_ingested_sequence: int | None = None
+        self._last_ingested_observation: Observation | None = None
         if self.execution_strategy == "cached" and self.state_update_mode in ("prediction", "observation"):
             raise ValueError("persistent state is incompatible with cached execution")
         cache_safe = getattr(
@@ -107,6 +108,7 @@ class PolicySession:
             self.policy.reset(seed=seed)
             self._prediction_cache.clear()
             self._last_ingested_sequence = None
+            self._last_ingested_observation = None
         except Exception as exc:  # noqa: BLE001 - preserve failure as evidence
             self._fail("policy_reset_failed", repr(exc))
             raise
@@ -127,6 +129,7 @@ class PolicySession:
             finally:
                 self._pending_prediction = None
         self._prediction_cache.clear()
+        self._last_ingested_observation = None
         if self.status == SessionStatus.STOPPED:
             return self._record("stop", "already_stopped", "Session was already stopped.")
         if self.status == SessionStatus.FAILED:
@@ -151,6 +154,7 @@ class PolicySession:
         try:
             ingest(observation)
             self._last_ingested_sequence = observation.sequence
+            self._last_ingested_observation = observation
         except Exception as exc:
             self._fail("policy_ingest_failed", repr(exc))
             raise
@@ -194,8 +198,8 @@ class PolicySession:
     ) -> PredictionResult:
         if self.status != SessionStatus.RUNNING:
             return self._rejected("invalid_session_state", f"session is {self.status.value}")
-        if self.state_update_mode == "observation" and self._last_ingested_sequence != observation.sequence:
-            return self._rejected("missing_observation_ingest", "Prediction requires latest observation to be ingested")
+        if self.state_update_mode == "observation" and self._last_ingested_observation is not observation:
+            return self._rejected("missing_observation_ingest", "Prediction requires the latest ingested observation instance")
         modality_errors = self.validate_modalities(frames, now_ns=now_ns)
         if modality_errors:
             return self._rejected("invalid_modalities", "; ".join(modality_errors), modality_errors)

@@ -238,6 +238,7 @@ def test_declared_observation_mode_enforces_ingest_order():
     assert session.predict(obs).status == "missing_observation_ingest"
     session.ingest(obs)
     assert session.predict(obs).accepted
+    assert session.predict(Observation(0, 0.0, {"changed": True})).status == "missing_observation_ingest"
     try:
         session.ingest(obs)
     except ValueError:

@@ -75,8 +75,10 @@ or `observation` (explicit ingest advances persistent state). Omit it for
 legacy adapters with unknown semantics. Only the observation mode enables
 `ingest_every_step`; the runner rejects contradictory configurations, and
 persistent modes cannot use cached execution. The session rejects duplicate
-or out-of-order ingests and requires the latest ingested sequence for an
-observation-mode prediction.
+or out-of-order ingests and requires the latest ingested observation instance
+for an observation-mode prediction. Adapters must treat observation payloads
+as immutable during ingest/predict; equal sequence numbers alone do not prove
+that two native payloads are identical.
 
 Use `reva.analysis.parity.probe_recurrent_history` for an observation-ingesting
 policy (or pass `state_update_mode="prediction"` for call-driven state): hold the final observation and reset seed constant, change only
