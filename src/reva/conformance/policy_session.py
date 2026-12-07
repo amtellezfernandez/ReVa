@@ -264,7 +264,8 @@ class PolicySession:
         timed_out = False
         try:
             return future.result(timeout=timeout_s)
-        except TimeoutError:
+        except (TimeoutError, FutureTimeoutError):
+            # Future.result uses a distinct timeout exception on Python 3.10.
             timed_out = True
             self._pending_prediction = future
             raise

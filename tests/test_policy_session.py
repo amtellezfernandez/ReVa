@@ -180,7 +180,10 @@ def test_cached_execution_rejects_undeclared_policy():
 
 def test_stop_drains_a_timed_out_prediction_before_policy_reuse():
     from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import TimeoutError as FutureTimeoutError
     from threading import Event
+
+    import pytest
 
     started, release, finished = Event(), Event(), Event()
 
@@ -203,7 +206,9 @@ def test_stop_drains_a_timed_out_prediction_before_policy_reuse():
         with ThreadPoolExecutor(max_workers=1) as pool:
             stopped = pool.submit(session.stop)
             try:
-                assert not stopped.done()
+                # The session must not stop until the timed-out worker completes.
+                with pytest.raises(FutureTimeoutError):
+                    stopped.result(timeout=0.05)
             finally:
                 release.set()
             assert stopped.result(timeout=2).status == SessionStatus.STOPPED
