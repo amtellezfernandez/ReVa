@@ -1,27 +1,16 @@
 # ReVa
 
-**Design, run and compare robotics experiments.**
+**Modular evaluation infrastructure for embodied AI.**
 
 [PyPI](https://pypi.org/project/reva/) · [Tutorials](examples/) ·
 [Documentation](docs/) · [MAAT Institute](https://maatinstitute.com/)
 
-## From research question to results
+## Plug in your models and build your benchmarks
 
-```mermaid
-flowchart LR
-    M["Models<br/>Checkpoints · Policies"] --> P["Experiment design"]
-    B["Benchmarks<br/>Tasks · Environments"] --> P
-    C["Variables<br/>Settings · Seeds"] --> P
-    P --> R["ReVa<br/>Plan · Run · Resume"]
-    R --> O["Compare<br/>Success · Latency · Resources"]
-    classDef input stroke:#008577,stroke-width:1.5px
-    classDef core fill:#dceefb,stroke:#2274a5,color:#16364d,stroke-width:2px
-    class M,B,C input
-    class P,R,O core
-```
+![ReVa modular workflow: connect models, build benchmarks, design experiments, and compare results](docs/assets/reva-workflow.svg)
 
-Bring your own model and benchmark. ReVa handles matched attempts,
-execution and result recording while preserving native scoring.
+Reuse an existing benchmark or design your own tasks and scoring. Connect native
+models through adapters; ReVa handles planning, execution and comparison.
 
 ## Try it
 
@@ -43,21 +32,10 @@ uv run examples/01_first_evaluation.py
 
 ## How evaluation works
 
-```mermaid
-flowchart LR
-    B["Your benchmark<br/>Environment"] -->|"Observation"| M["Your model<br/>Predict actions"]
-    M -->|"Action chunk"| R["ReVa<br/>Execution schedule"]
-    R -->|"Execute selected actions"| B
-    B -->|"Native outcome"| E["Episode results"]
-    R -->|"Timing · Calls · Steps"| E
-    classDef native stroke:#008577,stroke-width:1.5px
-    classDef core fill:#dceefb,stroke:#2274a5,color:#16364d,stroke-width:2px
-    class B,M native
-    class R,E core
-```
+![Closed-loop evaluation: benchmark observations, model predictions, scheduled execution and results](docs/assets/reva-evaluation.svg)
 
 [Connect a model](docs/adapter-authoring.md) ·
-[Adapt a benchmark](docs/benchmark-adapter.md)
+[Build or adapt a benchmark](docs/benchmark-adapter.md)
 
 ## Learn by doing
 

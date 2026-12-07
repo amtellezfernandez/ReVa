@@ -1,8 +1,22 @@
-# Use an existing benchmark
+# Build or adapt a benchmark
 
 A benchmark defines the tasks, initial conditions, allowed actions, stopping
 rules and score. You can use ReVa to run different policies and experimental
 settings around that benchmark without rewriting its environment or evaluator.
+
+## Build your own benchmark
+
+Start with [the multi-task study](../examples/04_design_a_study.py). Its
+[reaching environment](../examples/_shared/reaching.py) defines custom tasks,
+initial states, allowed actions and success. To build your own benchmark:
+
+1. Define tasks and initial-state identities with a consistent reset procedure.
+2. Define the observation, action interface, stopping rules and metrics.
+3. Implement or reuse the environment and expose it through the simulator adapter.
+4. Freeze the task, model and setting comparisons before execution.
+
+Keep each task's native scoring logic in the benchmark. ReVa runs the policy
+against that interface and records the evaluation evidence.
 
 ## 1. Run a real benchmark
 

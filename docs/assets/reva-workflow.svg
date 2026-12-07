@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="586" viewBox="0 0 1200 586" role="img" aria-labelledby="title desc">
+  <title id="title">ReVa — modular evaluation infrastructure</title>
+  <desc id="desc">Choose a model, use or build a benchmark, and design an experiment. Adapters connect the three components to ReVa for planning, execution, verification and comparison.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="6" refY="4" orient="auto"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#64748b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect x="1" y="1" width="1198" height="584" rx="24" fill="#fff" stroke="#e2e8f0" stroke-width="2"/>
+  <g font-family="DejaVu Sans, Arial, sans-serif" fill="#142b40">
+    <text x="40" y="48" font-size="30" font-weight="700">Plug in. Design. Evaluate.</text>
+    <text x="1160" y="48" text-anchor="end" font-size="17" fill="#52677b">YOUR RESEARCH · YOUR COMPONENTS</text>
+
+    <!-- Modular inputs -->
+    <g>
+      <rect x="40" y="80" width="356" height="177" rx="16" fill="#eff6ff" stroke="#cadcf3"/>
+      <rect x="422" y="80" width="356" height="177" rx="16" fill="#ecfdf5" stroke="#b9e5d5"/>
+      <rect x="804" y="80" width="356" height="177" rx="16" fill="#fff7ed" stroke="#f4d6b4"/>
+      <g stroke="#2563a6" stroke-width="2.5" fill="#fff">
+        <rect x="62" y="100" width="36" height="36" rx="8"/>
+        <circle cx="73" cy="112" r="3"/><circle cx="87" cy="112" r="3"/><circle cx="80" cy="126" r="3"/>
+        <path d="M75 115 L79 123 M85 115 L81 123" fill="none"/>
+      </g>
+      <g stroke="#07866b" stroke-width="2.5" fill="#fff">
+        <rect x="444" y="100" width="36" height="36" rx="8"/>
+        <path d="M451 111 L462 105 L473 111 L462 117 Z M451 111 V124 L462 130 L473 124 V111 M462 117 V130" fill="none" stroke-linejoin="round"/>
+      </g>
+      <g stroke="#b9621c" stroke-width="2.5" stroke-linecap="round" fill="#fff">
+        <rect x="826" y="100" width="36" height="36" rx="8"/>
+        <path d="M833 110 H855 M833 118 H855 M833 126 H855" fill="none"/>
+        <circle cx="840" cy="110" r="3"/><circle cx="849" cy="118" r="3"/><circle cx="842" cy="126" r="3"/>
+      </g>
+      <g font-size="23" font-weight="700">
+        <text x="110" y="125">Model</text><text x="492" y="125">Benchmark</text><text x="874" y="125">Experiment</text>
+      </g>
+      <g font-size="17" fill="#52677b">
+        <text x="62" y="160">Choose or connect a native policy</text>
+        <text x="444" y="160">Use an existing benchmark or build one</text>
+        <text x="826" y="160">Choose what to test and compare</text>
+      </g>
+      <g font-size="15" font-weight="600">
+        <rect x="62" y="181" width="312" height="52" rx="9" fill="#fff" stroke="#cadcf3"/>
+        <text x="78" y="202" fill="#235c96">Checkpoints · architectures</text><text x="78" y="221" fill="#52677b" font-weight="400">Native inference and action adapter</text>
+        <rect x="444" y="181" width="312" height="52" rx="9" fill="#fff" stroke="#b9e5d5"/>
+        <text x="460" y="202" fill="#08745c">Tasks · environments · scoring</text><text x="460" y="221" fill="#52677b" font-weight="400">Native evaluation interface</text>
+        <rect x="826" y="181" width="312" height="52" rx="9" fill="#fff" stroke="#f4d6b4"/>
+        <text x="842" y="202" fill="#a65a1d">Settings · seeds · conditions</text><text x="842" y="221" fill="#52677b" font-weight="400">Your experimental design</text>
+      </g>
+    </g>
+    <!-- Convergence -->
+    <g fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M218 257 V286 H600 V306"/>
+      <path d="M600 257 V286"/>
+      <path d="M982 257 V286 H600"/>
+    </g>
+    <rect x="40" y="312" width="1120" height="111" rx="15" fill="#173c56"/>
+    <text x="66" y="351" font-size="30" font-weight="700" fill="#fff">ReVa</text>
+    <text x="66" y="380" font-size="16" fill="#c9deed">One reusable workflow</text>
+    <g fill="#fff" font-size="20" font-weight="700">
+      <text x="361" y="354" text-anchor="middle">Plan</text>
+      <text x="569" y="354" text-anchor="middle">Run</text>
+      <text x="777" y="354" text-anchor="middle">Resume</text>
+      <text x="985" y="354" text-anchor="middle">Verify</text>
+    </g>
+    <g fill="#d6e6f1" font-size="15" text-anchor="middle">
+      <text x="361" y="385">Matched conditions</text>
+      <text x="569" y="385">Closed-loop execution</text>
+      <text x="777" y="385">Local or cluster</text>
+      <text x="985" y="385">Recorded evidence</text>
+    </g>
+    <g stroke="#63869e" stroke-width="1.5"><path d="M254 333 V400 M466 333 V400 M674 333 V400 M882 333 V400"/></g>
+    <path d="M600 423 V449" fill="none" stroke="#64748b" stroke-width="2"/>
+    <path d="M593 299 L600 306 L607 299 M593 442 L600 449 L607 442" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Outputs -->
+    <rect x="40" y="455" width="1120" height="92" rx="15" fill="#f4f7fa" stroke="#dce4eb"/>
+    <text x="66" y="488" font-size="22" font-weight="700">Compare results</text>
+    <text x="66" y="518" font-size="16" fill="#52677b">Native outcomes + execution metrics</text>
+    <g font-size="17" font-weight="600">
+      <rect x="480" y="474" width="151" height="54" rx="10" fill="#fff" stroke="#cadcf3"/>
+      <path d="M497 502 L505 510 L519 492" fill="none" stroke="#07866b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="529" y="507">Success</text>
+      <rect x="646" y="474" width="151" height="54" rx="10" fill="#fff" stroke="#cadcf3"/>
+      <circle cx="666" cy="501" r="10" fill="none" stroke="#2563a6" stroke-width="2"/><path d="M666 494 V501 L672 505" fill="none" stroke="#2563a6" stroke-width="2" stroke-linecap="round"/>
+      <text x="683" y="507">Latency</text>
+      <rect x="812" y="474" width="166" height="54" rx="10" fill="#fff" stroke="#cadcf3"/>
+      <path d="M831 511 V503 M837 511 V494 M843 511 V499" fill="none" stroke="#b9621c" stroke-width="3" stroke-linecap="round"/>
+      <text x="854" y="507">Resources</text>
+      <rect x="993" y="474" width="146" height="54" rx="10" fill="#fff" stroke="#cadcf3"/>
+      <path d="M1011 490 H1024 V511 H1011 Z M1014 496 H1021 M1014 501 H1021 M1014 506 H1021" fill="none" stroke="#52677b" stroke-width="1.6" stroke-linejoin="round"/>
+      <text x="1031" y="507">Evidence</text>
+    </g>
+  </g>
+</svg>
