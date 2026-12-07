@@ -50,9 +50,7 @@ bound into its configuration digest and frozen campaign digest.
 ## Establish a real physics baseline
 
 ```bash
-uv sync --locked --extra mujoco
-reva readiness
-uv run --locked python examples/resource_preflight/benchmark_mujoco.py \
+uv run --extra mujoco python examples/resource_preflight/benchmark_mujoco.py \
   --episodes 3 --steps 500 --estimated-host-mib 128 \
   --output runs/resource-slider
 ```

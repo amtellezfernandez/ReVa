@@ -12,6 +12,12 @@ This checks 1,120 retained episodes, including the 139/160 versus 122/160
 success comparison. It reanalyses existing results; it does not rerun them.
 [Read the paper](paper.pdf).
 
+If you are new to ReVa, start with the [reaching experiment](../README.md).
+Its action prefix corresponds to the paper's `h`. The paper adds a second
+control, `d`, to change the computation inside a prediction. The verification
+command prints one row per setting and the paired success difference.
+Add `--json` for the full machine-readable report.
+
 ## Paper metadata
 
 - **Author:** [Alba María Téllez Fernández](https://amtellezfernandez.com/)

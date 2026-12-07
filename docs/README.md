@@ -18,11 +18,13 @@ calls the policy again. This repeats until the task ends or reaches its limit.
 
 ## Follow these steps
 
-1. [Run the first evaluation](../examples/README.md) with a mock model.
-2. [Connect your model](adapter-authoring.md) and supply a compatible simulator.
-3. Compare settings with the same task and initial conditions. Use the
-   [campaign tools](workflows.md#campaign-compilation-and-execution) for larger studies.
-4. Read the results in `summary.json` and retain the run files for verification.
+Follow the [experiment tutorial](../examples/README.md) in order:
+
+1. Run a small reaching task and compare two replanning settings.
+2. Change the settings and inspect the saved results.
+3. Freeze and run the same experiment as a paired study.
+4. Analyse the companion paper's retained SmolVLA outcomes.
+5. Replace the model and simulator with your own using the [adapter guide](adapter-authoring.md).
 
 ## Advanced topics
 

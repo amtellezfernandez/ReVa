@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 from collections import defaultdict
@@ -47,7 +48,15 @@ def reproduce() -> dict[str, Any]:
         [comparator[block_id]["success"] for block_id in block_ids],
         [selected[block_id]["success"] for block_id in block_ids],
     )
+    longer_prefix = {record["block_id"]: record for record in by_condition[(5, 2)]}
+    if longer_prefix.keys() != selected.keys():
+        raise ValueError("prefix conditions do not contain identical paired blocks")
+    prefix_comparison = summarize_paired_outcomes(
+        [selected[block_id]["success"] for block_id in block_ids],
+        [longer_prefix[block_id]["success"] for block_id in block_ids],
+    )
     report = {
+        "prefix_comparison": prefix_comparison.to_dict(),
         "canonical_attempts": len(records),
         "recorded_actions": sum(record["actions"] for record in records),
         "conditions": conditions,
@@ -93,7 +102,27 @@ def _check_expected(report: dict[str, Any], expected: dict[str, Any]) -> None:
 
 
 def main() -> int:
-    print(json.dumps(reproduce(), indent=2, sort_keys=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true", help="Print the full machine-readable report.")
+    args = parser.parse_args()
+    report = reproduce()
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
+
+    print("SmolVLA: retained benchmark outcomes")
+    print("Actions/call | Denoising steps | Successes")
+    for row in report["conditions"]:
+        print(f"{row['h']:12} | {row['d']:15} | {row['successes']}/{row['attempts']}")
+    primary = report["primary"]
+    print(f"Paired success change (d=5 to d=2 at h=2): {100 * primary['success_difference']:+.1f} pp")
+    print(f"Paired wins: {primary['selected_wins']}, losses: {primary['comparator_wins']}, ties: {primary['ties']}")
+    prefix = report["prefix_comparison"]
+    print(f"Later prefix comparison (h=2 to h=5 at d=2): {100 * prefix['success_gap_b_minus_a']:+.1f} pp")
+    print("The paper reports 60.7% lower arithmetic per attempt for h=5;")
+    print("similar observed success does not establish equivalence.")
+    print(f"Verified {report['canonical_attempts']:,} retained attempts.")
+    print("This checks existing records; it does not run the model or simulator.")
     return 0
 
 

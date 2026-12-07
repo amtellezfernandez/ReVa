@@ -9,14 +9,15 @@ ReVa calls your prediction function whenever it needs a new action chunk.
 import reva as rv
 
 def predict(payload, denoising_steps, seed):
-    return [1, 1]
+    distance = payload["target"] - payload["position"]
+    return [min(1, max(0, distance - i)) for i in range(2)]
 
-policy = rv.CallablePolicyAdapter(predict, policy_id="toy-policy")
+policy = rv.CallablePolicyAdapter(predict, policy_id="line-policy")
 ```
 
 This is the policy used in the runnable
 [first evaluation](../examples/first_evaluation.py). Its scalar actions are
-for the mock simulator only.
+for the example line simulator only.
 
 ## 2. Replace the prediction with your model
 
@@ -26,10 +27,33 @@ the representation expected by your simulator. For example, a model may need
 camera images and robot joint positions. The payload keys depend on your
 simulator; ReVa does not prescribe them.
 
+Try changing the prediction function in the reaching example to
+`return [0, 0]` and run it again. The policy now stays in place, so
+all three episodes should fail at the step limit. Restore the original
+function before continuing the tutorial. This shows that success is
+determined by the simulator, not by the adapter.
+
 Return a sequence of actions for one observation, without a batch dimension.
 Let ReVa decide how many actions to execute before requesting the next chunk.
 
-## 3. Declare which settings your model supports
+## 3. Connect your simulator
+
+The same [first evaluation](../examples/first_evaluation.py) contains
+`LineSimulator`, a complete simulator adapter. It implements six methods:
+
+| Method | What your simulator does |
+| --- | --- |
+| `reset(seed=...)` | Reset to the initial state and return an observation. |
+| `observe()` | Return the current observation. |
+| `step(action)` | Apply one action and return the new observation. |
+| `is_done()` | Say whether the episode has ended. |
+| `is_success()` | Return the task-specific success flag. |
+| `close()` | Release simulator resources. |
+
+ReVa accepts these objects directly in `rv.run_episodes`. There is no registry
+or configuration file required for a local Python experiment.
+
+## 4. Declare which settings your model supports
 
 For a model without denoising, use:
 
@@ -46,7 +70,7 @@ the native model inside your prediction function. Then set
 `supported_denoising_steps={2, 5}` when constructing the adapter.
 Only declare values that actually change the native computation.
 
-## 4. Reset and validate
+## 5. Reset and validate
 
 For a stateful or stochastic model, provide a `resetter(seed)` function that
 resets its history, cached actions and random generators as appropriate.
@@ -56,14 +80,28 @@ does not guarantee reproducibility.
 Provide an `action_validator(chunk)` function that raises an error if the
 returned actions have incorrect dimensions, units, coordinate frames or
 gripper conventions. It receives an `ActionChunk` with an `actions` sequence.
-ReVa cannot infer these model-specific semantics.
+ReVa cannot infer these model-specific semantics. For the line simulator,
+a suitable validator is:
+
+```python
+def validate(chunk):
+    if any(action not in (0, 1) for action in chunk.actions):
+        raise ValueError("Expected a scalar move of 0 or 1")
+
+policy = rv.CallablePolicyAdapter(
+    predict, policy_id="line-policy", action_validator=validate
+)
+```
+
+For a real model, validate the vector shape and the actual action convention
+required by its simulator.
 
 Optionally pass `capabilities=rv.ModelCapabilityProfile(...)` to record the
 model's supported controls, observation and action specifications, and
 checkpoint identity in the run metadata. See the
 [capability definition](../src/reva/contracts.py) for its fields.
 
-## 5. Check before running a study
+## 6. Check before running a study
 
 Compare your adapter's output with the native model on identical observations.
 Check that resets and executed prefixes behave as intended, and confirm that

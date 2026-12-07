@@ -35,16 +35,21 @@ cd ReVa
 uv run examples/first_evaluation.py
 ```
 
-The example runs the same three mock episodes with two replanning settings:
+The example moves a simulated point toward a target on a line. It runs three
+matched initial conditions with two replanning settings:
 
 | Actions executed before replanning | Successful episodes | Policy calls (total) |
 | --- | --- | --- |
-| 1 | 3/3 | 12 |
-| 2 | 3/3 | 6 |
+| 1 | 3/3 | 9 |
+| 2 | 3/3 | 5 |
 
 This illustrates how changing the number of actions executed per prediction
 can change the number of model calls. Real policies may also change success
-and latency.
+and latency. Change the episode count with
+`uv run examples/first_evaluation.py --episodes 12`.
+
+**Next:** follow the [experiment tutorial](examples/README.md) to inspect
+results, freeze a study, and apply the same comparison to the paper.
 
 ## Use your own model
 
@@ -54,12 +59,14 @@ A model adapter can be a single Python function:
 import reva as rv
 
 def predict(payload, denoising_steps, seed):
-    return [1, 1]  # Replace with your model's action sequence.
+    distance = payload["target"] - payload["position"]
+    return [min(1, max(0, distance - i)) for i in range(2)]
 
-policy = rv.CallablePolicyAdapter(predict, policy_id="my-policy")
+policy = rv.CallablePolicyAdapter(predict, policy_id="line-policy")
 ```
 
-The function receives an observation and returns the actions your simulator
+This is the prediction function from the reaching example. The function
+receives an observation and returns the actions your simulator
 can execute. ReVa decides when to request another prediction. A model without
 adjustable denoising uses `RunConfig(denoising_steps=None)`.
 
